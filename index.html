@@ -6,7 +6,7 @@
 <title>Amanzi — Smart Farming Advisor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <style>
@@ -95,8 +95,6 @@
   .status-line.err{color:var(--danger);}
 
   .climate-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px;}
-  .impact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px;}
-  @media(max-width:700px){.impact-grid{grid-template-columns:repeat(2,1fr);}}
   .stat{background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:14px;}
   .stat-label{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--parchment-dim);}
   .stat-value{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:6px;color:var(--water-bright);}
@@ -235,7 +233,6 @@
     <button class="tab-btn" data-tab="irrigation" data-i18n="tabIrrigation">Irrigation Monitor</button>
     <button class="tab-btn" data-tab="soil" data-i18n="tabSoil">Soil Scanner</button>
     <button class="tab-btn" data-tab="assistant" data-i18n="tabAssistant">Farmer Assistant</button>
-    <button class="tab-btn" data-tab="impact" data-i18n="tabImpact">Impact Dashboard</button>
   </nav>
   <div class="status-line" id="dbStatus" style="margin-bottom:10px;"></div>
 
@@ -384,34 +381,6 @@
     </div>
   </section>
 
-  <!-- IMPACT DASHBOARD -->
-  <section class="panel" id="panel-impact">
-    <div class="card">
-      <h2 class="card-title" data-i18n="impactTitle">Impact Dashboard</h2>
-      <p class="card-desc" data-i18n="impactDesc">Live usage pulled straight from the database — every number below comes from real activity in this app, not sample data.</p>
-      <div class="row">
-        <button class="ghost" id="refreshImpactBtn" data-i18n="refreshBtn">Refresh</button>
-      </div>
-      <div class="status-line" id="impactStatus"></div>
-      <div class="impact-grid">
-        <div class="stat"><div class="stat-label" data-i18n="statCropSearches">Crop searches</div><div class="stat-value" id="statCropSearches">—</div></div>
-        <div class="stat"><div class="stat-label" data-i18n="statSoilScans">Soil scans</div><div class="stat-value" id="statSoilScans">—</div></div>
-        <div class="stat"><div class="stat-label" data-i18n="statIrrigationEvents">Irrigation readings</div><div class="stat-value" id="statIrrigationEvents">—</div></div>
-        <div class="stat"><div class="stat-label" data-i18n="statRegions">Regions reached</div><div class="stat-value" id="statRegions">—</div></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title" data-i18n="topCropsTitle">Most-recommended crops</h2>
-      <div class="crop-list" id="topCropsList"></div>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title" data-i18n="recentActivityTitle">Recent activity</h2>
-      <div class="log" id="activityLog"></div>
-    </div>
-  </section>
-
   <footer data-i18n="footer">Climate data via Open-Meteo · irrigation logic simulated for demo</footer>
 </div>
 
@@ -434,6 +403,7 @@
     } catch(e) {
       dbStatusEl.textContent = '● Supabase connection failed — check your URL/key';
       dbStatusEl.className = 'status-line err';
+      console.error('Supabase createClient error:', e);
     }
   } else {
     dbStatusEl.textContent = '○ Supabase not configured yet — app works, but nothing is being saved (see supabase_schema.sql)';
@@ -456,10 +426,6 @@
       document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
-      if(btn.dataset.tab === 'impact' && !impactLoadedOnce){
-        impactLoadedOnce = true;
-        loadImpactDashboard();
-      }
     });
   });
 
@@ -518,15 +484,6 @@
       compareSimilarTitle:"Samples look similar", compareSimilarDesc:"Both samples were classified as {type}. Colour distance: {dist} (lower = more similar).",
       compareDifferentTitle:"Samples look different", compareDifferentDesc:"Sample A reads as {typeA}, Sample B reads as {typeB}. Colour distance: {dist} (higher = more different).",
       fallbackAnswer:"I don't have an answer for that specific question yet. Try asking about: weather, crops, irrigation, soil scanning, or how the app works.",
-      tabImpact:"Impact Dashboard", refreshBtn:"Refresh",
-      impactTitle:"Impact Dashboard", impactDesc:"Live usage pulled straight from the database — every number below comes from real activity in this app, not sample data.",
-      statCropSearches:"Crop searches", statSoilScans:"Soil scans", statIrrigationEvents:"Irrigation readings", statRegions:"Regions reached",
-      topCropsTitle:"Most-recommended crops", recentActivityTitle:"Recent activity",
-      impactNoDb:"Connect Supabase (see supabase_schema.sql) to see live usage data here.",
-      impactLoading:"Loading live data…", impactError:"Couldn't load dashboard data: {msg}",
-      impactEmpty:"No activity yet — try the other tabs to generate some data.",
-      activitySearch:"Crop search: {loc} → top pick {crop}", activityScan:"Soil scan: sample classified as {type}",
-      activityPumpOn:"Irrigation: pump switched ON (moisture low)", activityPumpOff:"Irrigation: pump switched OFF (target reached)", activitySafety:"Irrigation: safety cutoff triggered",
       suggestions:['How do I check the weather?','What does 30% mean?','How do I scan my soil?','How does this app work?'],
       faq:[
         {k:['weather','climate','rain','forecast'], a:'Go to the "Crop Advisor" tab, type your town\u2019s name (or tap "Use my location"), and press "Get recommendation". You can switch between "Past 8 weeks" and "Next 4 months" to see recent or upcoming weather, and a map will show the conditions.'},
@@ -574,15 +531,6 @@
       compareSimilarTitle:"Monsters lyk eners", compareSimilarDesc:"Albei monsters is as {type} geklassifiseer. Kleurafstand: {dist} (laer = meer eners).",
       compareDifferentTitle:"Monsters lyk verskillend", compareDifferentDesc:"Monster A lees as {typeA}, Monster B lees as {typeB}. Kleurafstand: {dist} (hoër = meer verskillend).",
       fallbackAnswer:"Ek het nog nie 'n antwoord op daardie spesifieke vraag nie. Probeer vra oor: weer, gewasse, besproeiing, grondskandering, of hoe die app werk.",
-      tabImpact:"Impakskerm", refreshBtn:"Verfris",
-      impactTitle:"Impakskerm", impactDesc:"Lewende gebruiksdata reguit uit die databasis — elke syfer hieronder kom van werklike aktiwiteit in hierdie app, nie voorbeelddata nie.",
-      statCropSearches:"Gewassoektogte", statSoilScans:"Grondskanderings", statIrrigationEvents:"Besproeiingslesings", statRegions:"Areas bereik",
-      topCropsTitle:"Mees-aanbevole gewasse", recentActivityTitle:"Onlangse aktiwiteit",
-      impactNoDb:"Koppel Supabase (sien supabase_schema.sql) om lewende gebruiksdata hier te sien.",
-      impactLoading:"Lewende data word gelaai…", impactError:"Kon nie skermdata laai nie: {msg}",
-      impactEmpty:"Nog geen aktiwiteit nie — probeer die ander oortjies om data te genereer.",
-      activitySearch:"Gewassoektog: {loc} → topkeuse {crop}", activityScan:"Grondskandering: monster geklassifiseer as {type}",
-      activityPumpOn:"Besproeiing: pomp AAN geskakel (vog laag)", activityPumpOff:"Besproeiing: pomp AF geskakel (teiken bereik)", activitySafety:"Besproeiing: veiligheidsafsny geaktiveer",
       suggestions:['Hoe kyk ek na die weer?','Wat beteken 30%?','Hoe skandeer ek my grond?','Hoe werk hierdie app?'],
       faq:[
         {k:['weer','klimaat','reën','vooruitskatting','forecast'], a:'Gaan na die "Gewasadviseur"-oortjie, tik jou dorp se naam in (of tik "Gebruik my ligging"), en druk "Kry aanbeveling". Jy kan wissel tussen "Afgelope 8 weke" en "Volgende 4 maande".'},
@@ -630,15 +578,6 @@
       compareSimilarTitle:"Amasampula abukeka efana", compareSimilarDesc:"Womabili amasampula ahlukaniswe njenge-{type}. Ibanga lombala: {dist} (eliphansi = kufana kakhulu).",
       compareDifferentTitle:"Amasampula abukeka ehlukile", compareDifferentDesc:"Isampula A ifundeka njenge-{typeA}, Isampula B ifundeka njenge-{typeB}. Ibanga lombala: {dist} (eliphakeme = kwehlukile kakhulu).",
       fallbackAnswer:"Angikatholi impendulo yalowo mbuzo okwamanje. Zama ukubuza mayelana ne: isimo sezulu, izitshalo, ukunisela, ukuskena komhlabathi, noma indlela lolu hlelo olusebenza ngayo.",
-      tabImpact:"Ideshibhodi Yomthelela", refreshBtn:"Vuselela",
-      impactTitle:"Ideshibhodi Yomthelela", impactDesc:"Ukusetshenziswa kwangempela okuvela ngqo esizindalwazini — inombolo ngayinye ngezansi ivela emsebenzini wangempela kule app, hhayi idatha yesibonelo.",
-      statCropSearches:"Ukusesha kwezitshalo", statSoilScans:"Ukuskena komhlabathi", statIrrigationEvents:"Ukufundwa kokunisela", statRegions:"Izifunda ezifinyelelwe",
-      topCropsTitle:"Izitshalo eziyincomeka kakhulu", recentActivityTitle:"Umsebenzi wamanje",
-      impactNoDb:"Xhuma i-Supabase (bheka i-supabase_schema.sql) ukuze ubone idatha yokusetshenziswa yangempela lapha.",
-      impactLoading:"Kulayishwa idatha yangempela…", impactError:"Ayikwazanga ukulayisha idatha yeshibhodi: {msg}",
-      impactEmpty:"Akukabi bikho msebenzi — zama amanye amathebhu ukuze kwakhiwe idatha.",
-      activitySearch:"Ukusesha kwesitshalo: {loc} → okuqoke kakhulu {crop}", activityScan:"Ukuskena komhlabathi: isampula lihlukaniswe njenge-{type}",
-      activityPumpOn:"Ukunisela: ipompo ivuliwe (umswakama uphansi)", activityPumpOff:"Ukunisela: ipompo ivaliwe (umgomo ufinyelelwe)", activitySafety:"Ukunisela: ukuvala kokuphepha kuqaliswe",
       suggestions:['Ngibheka kanjani isimo sezulu?','Kusho ukuthini u-30%?','Ngiskena kanjani umhlabathi wami?','Lisebenza kanjani lolu hlelo?'],
       faq:[
         {k:['isimo sezulu','izulu','imvula','isibikezelo','weather'], a:'Iya kuthebhu ethi "UmEluleki Wezitshalo", ubhale igama ledolobhana lakho (noma uthinte "Sebenzisa indawo yami"), bese ucindezela "Thola isincomo". Ungashintsha phakathi kuka "Amasonto ayi-8 edlule" no "Izinyanga ezi-4 ezizayo".'},
@@ -758,9 +697,6 @@
         const scored = CROP_PROFILES.map(p=>({p, score: scoreCrop(p, climate)})).sort((a,b)=>b.score-a.score).slice(0,3);
         renderResults(lastPlace, climate, scored);
       }
-    }
-    if(typeof lastImpactRaw !== 'undefined' && lastImpactRaw){
-      renderImpactDashboard();
     }
     // Greet (or re-greet) the chat in the chosen language, but only once
     // chatBubble/chatLog have actually been set up further down the script.
@@ -1247,106 +1183,6 @@
 
   updateGauge();
   logLine(t('logReady'));
-
-  // ---------- Impact Dashboard ----------
-  // Reads real rows back out of the same Supabase tables the rest of the
-  // app writes to (crop_searches, soil_scans, irrigation_logs) — nothing
-  // here is mock data, it's a live aggregate of actual app usage.
-  const impactStatusEl = document.getElementById('impactStatus');
-  const refreshImpactBtn = document.getElementById('refreshImpactBtn');
-  let impactLoadedOnce = false;
-  let lastImpactRaw = null;
-
-  async function loadImpactDashboard(){
-    if(!supabaseClient){
-      impactStatusEl.className = 'status-line err';
-      impactStatusEl.textContent = t('impactNoDb');
-      return;
-    }
-    refreshImpactBtn.disabled = true;
-    impactStatusEl.className = 'status-line';
-    impactStatusEl.textContent = t('impactLoading');
-    try{
-      const [searchesCount, scansCount, irrigationCount, searchesRes, scansRes, irrigationRes] = await Promise.all([
-        supabaseClient.from('crop_searches').select('*', {count:'exact', head:true}),
-        supabaseClient.from('soil_scans').select('*', {count:'exact', head:true}),
-        supabaseClient.from('irrigation_logs').select('*', {count:'exact', head:true}),
-        supabaseClient.from('crop_searches').select('location_name, top_crop, created_at').order('created_at', {ascending:false}).limit(300),
-        supabaseClient.from('soil_scans').select('soil_type, created_at').order('created_at', {ascending:false}).limit(100),
-        supabaseClient.from('irrigation_logs').select('event, created_at').order('created_at', {ascending:false}).limit(300),
-      ]);
-      [searchesCount, scansCount, irrigationCount, searchesRes, scansRes, irrigationRes].forEach(r=>{ if(r.error) throw r.error; });
-      lastImpactRaw = {
-        counts: {searches: searchesCount.count||0, scans: scansCount.count||0, irrigation: irrigationCount.count||0},
-        searches: searchesRes.data||[], scans: scansRes.data||[], irrigation: irrigationRes.data||[],
-      };
-      renderImpactDashboard();
-      impactStatusEl.textContent = t('advisorUpdated');
-    }catch(err){
-      impactStatusEl.className = 'status-line err';
-      impactStatusEl.textContent = tf('impactError', {msg: err.message});
-    }finally{
-      refreshImpactBtn.disabled = false;
-    }
-  }
-
-  function renderImpactDashboard(){
-    if(!lastImpactRaw) return;
-    const {counts, searches, scans, irrigation} = lastImpactRaw;
-    document.getElementById('statCropSearches').textContent = counts.searches;
-    document.getElementById('statSoilScans').textContent = counts.scans;
-    document.getElementById('statIrrigationEvents').textContent = counts.irrigation;
-    const regions = new Set(searches.map(s=>s.location_name).filter(Boolean));
-    document.getElementById('statRegions').textContent = regions.size;
-
-    // Top recommended crops, by how often each was the #1 match.
-    const cropCounts = {};
-    searches.forEach(s=>{ if(s.top_crop) cropCounts[s.top_crop] = (cropCounts[s.top_crop]||0)+1; });
-    const topCrops = Object.entries(cropCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    const cropListEl = document.getElementById('topCropsList');
-    cropListEl.innerHTML = '';
-    if(!topCrops.length){
-      cropListEl.innerHTML = `<p class="card-desc" style="margin:0;">${t('impactEmpty')}</p>`;
-    } else {
-      const max = topCrops[0][1];
-      topCrops.forEach(([name,count])=>{
-        const pct = Math.round((count/max)*100);
-        const row = document.createElement('div');
-        row.className = 'crop-row';
-        row.innerHTML = `
-          <div class="crop-top"><span class="crop-name">${name}</span><span class="crop-score">${count}×</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-        `;
-        cropListEl.appendChild(row);
-      });
-    }
-
-    // Merged, most-recent-first activity feed across all 3 tables.
-    const merged = [
-      ...searches.map(s=>({ts:s.created_at, text: tf('activitySearch', {loc: s.location_name||'—', crop: s.top_crop||'—'})})),
-      ...scans.map(s=>({ts:s.created_at, text: tf('activityScan', {type: s.soil_type||'—'})})),
-      ...irrigation.filter(i=>['pump_on_low_moisture','pump_off_target_reached','safety_cutoff'].includes(i.event)).map(i=>({
-        ts:i.created_at,
-        text: i.event==='pump_on_low_moisture' ? t('activityPumpOn') : i.event==='pump_off_target_reached' ? t('activityPumpOff') : t('activitySafety'),
-      })),
-    ].sort((a,b)=> new Date(b.ts) - new Date(a.ts)).slice(0,15);
-
-    const activityEl = document.getElementById('activityLog');
-    activityEl.innerHTML = '';
-    if(!merged.length){
-      activityEl.innerHTML = `<div class="log-line">${t('impactEmpty')}</div>`;
-    } else {
-      merged.forEach(row=>{
-        const line = document.createElement('div');
-        line.className = 'log-line';
-        const when = new Date(row.ts).toLocaleString();
-        line.innerHTML = `<span class="ts">${when}</span>${row.text}`;
-        activityEl.appendChild(line);
-      });
-    }
-  }
-
-  refreshImpactBtn.addEventListener('click', loadImpactDashboard);
 
   // ---------- Soil Scanner (color-heuristic, clearly labeled as an estimate) ----------
   const SOIL_TYPES = [
