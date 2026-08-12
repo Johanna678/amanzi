@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amanzi — Smart Farming Advisor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+  :root{
+    --soil-950:#1c160f;
+    --soil-900:#241c13;
+    --soil-800:#332818;
+    --soil-700:#463621;
+    --parchment:#f2e8d5;
+    --parchment-dim:#c9bda3;
+    --sage:#8faa7c;
+    --sage-dim:#6b8259;
+    --ochre:#d9a441;
+    --water:#5aa9c9;
+    --water-bright:#7fd0ef;
+    --danger:#c4694a;
+    --radius:14px;
+    --display: 'Space Grotesk', sans-serif;
+    --body: 'IBM Plex Sans', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at top left, rgba(143,170,124,0.08), transparent 60%),
+      radial-gradient(ellipse at bottom right, rgba(90,169,201,0.06), transparent 55%),
+      var(--soil-950);
+    color:var(--parchment);
+    font-family:var(--body);
+    min-height:100vh;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:36px 20px 80px;}
+
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:8px;border-bottom:1px solid var(--soil-700);padding-bottom:22px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{width:38px;height:38px;border-radius:9px;background:linear-gradient(155deg,var(--sage),var(--water));display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;color:var(--soil-950);font-size:18px;}
+  .brand-name{font-family:var(--display);font-weight:600;font-size:22px;letter-spacing:0.2px;}
+  .brand-sub{font-size:12px;color:var(--parchment-dim);font-family:var(--mono);letter-spacing:0.5px;text-transform:uppercase;margin-top:2px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--sage);}
+
+  nav.tabs{display:flex;gap:8px;margin:28px 0 26px;}
+  .tab-btn{
+    font-family:var(--display);font-size:14px;font-weight:600;
+    background:var(--soil-900);color:var(--parchment-dim);
+    border:1px solid var(--soil-700);border-radius:999px;
+    padding:10px 20px;cursor:pointer;transition:all .15s ease;
+  }
+  .tab-btn:hover{border-color:var(--sage-dim);color:var(--parchment);}
+  .tab-btn.active{background:var(--sage);color:var(--soil-950);border-color:var(--sage);}
+
+  .panel{display:none;}
+  .panel.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  .card{background:var(--soil-900);border:1px solid var(--soil-700);border-radius:var(--radius);padding:24px;}
+  .card + .card{margin-top:16px;}
+  h2.card-title{font-family:var(--display);font-size:16px;margin:0 0 4px;font-weight:600;}
+  p.card-desc{color:var(--parchment-dim);font-size:13.5px;margin:0 0 18px;line-height:1.5;}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  input[type=text]{
+    flex:1;min-width:200px;background:var(--soil-950);border:1px solid var(--soil-700);
+    color:var(--parchment);font-family:var(--body);font-size:14px;padding:12px 14px;border-radius:10px;outline:none;
+  }
+  input[type=text]:focus{border-color:var(--sage-dim);}
+  button.primary{
+    font-family:var(--display);font-weight:600;font-size:14px;
+    background:var(--ochre);color:var(--soil-950);border:none;border-radius:10px;
+    padding:12px 22px;cursor:pointer;transition:filter .15s ease;
+  }
+  button.primary:hover{filter:brightness(1.08);}
+  button.primary:disabled{opacity:0.5;cursor:default;}
+  button.ghost{
+    font-family:var(--display);font-weight:600;font-size:13px;
+    background:transparent;color:var(--parchment-dim);border:1px solid var(--soil-700);border-radius:10px;
+    padding:11px 18px;cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--sage-dim);color:var(--parchment);}
+
+  .quick-locs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .chip{font-family:var(--mono);font-size:12px;color:var(--parchment-dim);background:var(--soil-950);border:1px solid var(--soil-700);border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .chip:hover{border-color:var(--sage-dim);color:var(--parchment);}
+
+  .status-line{font-family:var(--mono);font-size:12.5px;color:var(--parchment-dim);margin-top:14px;min-height:16px;}
+  .status-line.err{color:var(--danger);}
+
+  .climate-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px;}
+  .impact-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px;}
+  @media(max-width:700px){.impact-grid{grid-template-columns:repeat(2,1fr);}}
+  .stat{background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:14px;}
+  .stat-label{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--parchment-dim);}
+  .stat-value{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:6px;color:var(--water-bright);}
+
+  .crop-list{margin-top:18px;display:flex;flex-direction:column;gap:10px;}
+  .crop-row{background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:14px 16px;}
+  .crop-top{display:flex;justify-content:space-between;align-items:baseline;}
+  .crop-name{font-family:var(--display);font-weight:600;font-size:15px;}
+  .crop-score{font-family:var(--mono);font-size:13px;color:var(--ochre);}
+  .crop-note{color:var(--parchment-dim);font-size:12.5px;margin-top:4px;}
+  .bar-track{height:6px;background:var(--soil-800);border-radius:99px;margin-top:10px;overflow:hidden;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--sage),var(--water));border-radius:99px;transition:width .6s ease;}
+
+  /* Irrigation panel */
+  .irrigation-layout{display:grid;grid-template-columns:220px 1fr;gap:22px;}
+  @media(max-width:640px){.irrigation-layout{grid-template-columns:1fr;}}
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .gauge{position:relative;width:170px;height:170px;border-radius:50%;background:var(--soil-950);border:3px solid var(--soil-700);overflow:hidden;}
+  .gauge-fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--water-bright),var(--water));transition:height .8s ease;}
+  .gauge-wave{position:absolute;top:-8px;left:-25%;width:150%;height:16px;background:radial-gradient(ellipse at center, rgba(255,255,255,0.35) 0%, transparent 70%);animation:wave 2.4s linear infinite;}
+  @keyframes wave{0%{transform:translateX(0);}100%{transform:translateX(33%);}}
+  .gauge-readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);}
+  .gauge-pct{font-size:30px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.5);}
+  .gauge-caption{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--parchment-dim);margin-top:2px;}
+
+  .pump-badge{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;padding:8px 14px;border-radius:999px;border:1px solid var(--soil-700);background:var(--soil-950);}
+  .pump-dot{width:9px;height:9px;border-radius:50%;background:var(--soil-700);transition:all .2s ease;}
+  .pump-badge.on .pump-dot{background:var(--water-bright);box-shadow:0 0 8px var(--water-bright);}
+  .pump-badge.on{color:var(--water-bright);border-color:var(--water);}
+
+  .controls{display:flex;gap:10px;margin-top:4px;}
+
+  .log{background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:14px 16px;height:220px;overflow-y:auto;font-family:var(--mono);font-size:12.5px;line-height:1.9;}
+  .log-line{color:var(--parchment-dim);}
+  .log-line.warn{color:var(--ochre);}
+  .log-line.on{color:var(--water-bright);}
+  .log-line.off{color:var(--sage);}
+  .log-line .ts{color:#5a4f3c;margin-right:8px;}
+
+  .threshold-note{font-family:var(--mono);font-size:11.5px;color:var(--parchment-dim);margin-top:14px;line-height:1.7;}
+  .threshold-note b{color:var(--parchment);}
+
+  footer{margin-top:40px;text-align:center;font-family:var(--mono);font-size:11px;color:#5a4f3c;}
+
+  /* Outlook sub-toggle */
+  .subtabs{display:flex;gap:8px;margin-bottom:16px;}
+  .subtab-btn{font-family:var(--mono);font-size:11.5px;letter-spacing:0.5px;text-transform:uppercase;background:var(--soil-950);color:var(--parchment-dim);border:1px solid var(--soil-700);border-radius:8px;padding:8px 14px;cursor:pointer;}
+  .subtab-btn.active{background:var(--soil-800);color:var(--ochre);border-color:var(--ochre);}
+
+  /* Soil scanner */
+  .soil-upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:640px){.soil-upload-grid{grid-template-columns:1fr;}}
+  .upload-box{background:var(--soil-950);border:1.5px dashed var(--soil-700);border-radius:12px;padding:18px;text-align:center;cursor:pointer;transition:border-color .15s ease;position:relative;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .upload-box:hover{border-color:var(--sage-dim);}
+  .upload-box input{position:absolute;inset:0;opacity:0;cursor:pointer;}
+  .upload-box img{max-width:100%;max-height:130px;border-radius:8px;object-fit:cover;}
+  .upload-label{font-family:var(--mono);font-size:11px;color:var(--parchment-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+  .upload-hint{font-size:12.5px;color:var(--parchment-dim);}
+
+  .soil-result{margin-top:16px;background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:16px;display:none;}
+  .soil-result.show{display:block;}
+  .swatch-row{display:flex;align-items:center;gap:12px;}
+  .swatch{width:36px;height:36px;border-radius:8px;border:1px solid var(--soil-700);flex-shrink:0;}
+  .soil-type-name{font-family:var(--display);font-weight:600;font-size:16px;}
+  .soil-type-desc{font-size:12.5px;color:var(--parchment-dim);margin-top:4px;}
+
+  .disclaimer{font-family:var(--mono);font-size:11px;color:var(--parchment-dim);background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:12px 14px;margin-top:16px;line-height:1.6;}
+  .disclaimer b{color:var(--ochre);}
+
+  .compare-result{margin-top:16px;background:var(--soil-950);border:1px solid var(--water);border-radius:10px;padding:16px;display:none;}
+  .compare-result.show{display:block;}
+
+  /* Header actions / language button */
+  .header-actions{display:flex;align-items:center;gap:10px;}
+  .lang-btn{font-family:var(--mono);font-weight:600;font-size:12.5px;background:var(--soil-900);color:var(--parchment);border:1px solid var(--soil-700);border-radius:999px;padding:9px 16px;cursor:pointer;display:flex;align-items:center;gap:6px;}
+  .lang-btn:hover{border-color:var(--sage-dim);}
+
+  /* Language selection modal */
+  .modal-overlay{position:fixed;inset:0;background:rgba(15,11,7,0.86);backdrop-filter:blur(2px);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .modal-overlay.hidden{display:none;}
+  .modal-box{background:var(--soil-900);border:1px solid var(--soil-700);border-radius:16px;padding:30px;max-width:520px;width:100%;}
+  .modal-title{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 6px;}
+  .modal-sub{color:var(--parchment-dim);font-size:13.5px;margin:0 0 22px;line-height:1.5;}
+  .lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  @media(max-width:480px){.lang-grid{grid-template-columns:1fr;}}
+  .lang-opt{font-family:var(--body);text-align:left;background:var(--soil-950);border:1px solid var(--soil-700);border-radius:10px;padding:12px 14px;cursor:pointer;color:var(--parchment);transition:all .15s ease;}
+  .lang-opt:hover{border-color:var(--sage);background:var(--soil-800);}
+  .lang-opt .native{font-family:var(--display);font-weight:600;font-size:14.5px;}
+  .lang-opt .eng{font-size:11.5px;color:var(--parchment-dim);margin-top:2px;}
+  .modal-foot{font-family:var(--mono);font-size:10.5px;color:var(--parchment-dim);margin-top:18px;line-height:1.6;}
+
+  /* Location / map */
+  .loc-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;}
+  .geo-status{font-family:var(--mono);font-size:12px;color:var(--parchment-dim);margin-top:8px;}
+  #weatherMap{width:100%;height:260px;border-radius:12px;margin-top:16px;border:1px solid var(--soil-700);background:var(--soil-950);}
+  .leaflet-popup-content-wrapper{background:var(--soil-900);color:var(--parchment);border-radius:10px;}
+  .leaflet-popup-tip{background:var(--soil-900);}
+  .map-popup{font-family:var(--body);font-size:12.5px;line-height:1.6;}
+  .map-popup b{color:var(--water-bright);}
+
+  /* Speak button */
+  .speak-btn{font-family:var(--mono);font-size:11.5px;background:var(--soil-950);color:var(--water-bright);border:1px solid var(--water);border-radius:8px;padding:6px 12px;cursor:pointer;margin-left:8px;}
+  .speak-btn:hover{background:var(--soil-800);}
+  .speak-btn:disabled{opacity:0.4;cursor:default;}
+</style>
+</head>
+<body>
+
+<!-- LANGUAGE SELECTION MODAL -->
+<div class="modal-overlay" id="langModal">
+  <div class="modal-box">
+    <div class="modal-title" id="langModalTitle">Which language do you speak?</div>
+    <p class="modal-sub" id="langModalSub">Choose a language and the app — including the Farmer Assistant — will use it.</p>
+    <div class="lang-grid" id="langGrid"></div>
+    <p class="modal-foot">These translations are machine-assisted and may not be perfect in every language — if you're submitting this formally, it's worth asking a home-language speaker to check the wording. You can change your language anytime from the button in the top corner.</p>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <div class="brand-name">Amanzi</div>
+        <div class="brand-sub" data-i18n="brandSub">Smart Farming Advisor</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="lang-btn" id="changeLangBtn">🌐 <span id="currentLangLabel">English</span></button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="advisor" data-i18n="tabAdvisor">Crop Advisor</button>
+    <button class="tab-btn" data-tab="irrigation" data-i18n="tabIrrigation">Irrigation Monitor</button>
+    <button class="tab-btn" data-tab="soil" data-i18n="tabSoil">Soil Scanner</button>
+    <button class="tab-btn" data-tab="assistant" data-i18n="tabAssistant">Farmer Assistant</button>
+    <button class="tab-btn" data-tab="impact" data-i18n="tabImpact">Impact Dashboard</button>
+  </nav>
+  <div class="status-line" id="dbStatus" style="margin-bottom:10px;"></div>
+
+  <!-- CROP ADVISOR -->
+  <section class="panel active" id="panel-advisor">
+    <div class="card">
+      <h2 class="card-title" data-i18n="advisorTitle">Where are you planting?</h2>
+      <p class="card-desc" data-i18n="advisorDesc">Pulls real rainfall, temperature and humidity for that location — either the last 8 weeks, or a 4-month-ahead seasonal outlook — and ranks which crops currently suit those conditions best.</p>
+      <div class="row">
+        <input type="text" id="locInput" data-i18n-placeholder="locPlaceholder" placeholder="e.g. Johannesburg, Polokwane, Bloemfontein…" value="Johannesburg">
+        <button class="primary" id="fetchBtn" data-i18n="fetchBtn">Get recommendation</button>
+      </div>
+      <div class="loc-row">
+        <button class="ghost" id="useLocationBtn" data-i18n="useLocationBtn">📍 Use my location</button>
+      </div>
+      <div class="geo-status" id="geoStatus"></div>
+      <p class="card-desc" style="margin-top:14px;margin-bottom:0;" data-i18n="advisorNote2">Works for any town or city anywhere in South Africa — including rural areas and farms with no fixed address — live weather is looked up by name or GPS, not from a fixed list.</p>
+      <div class="status-line" id="advisorStatus"></div>
+    </div>
+
+    <div class="card" id="resultsCard" style="display:none;">
+      <div class="subtabs">
+        <button class="subtab-btn active" data-period="recent" data-i18n="subtabRecent">Past 8 weeks</button>
+        <button class="subtab-btn" data-period="outlook" data-i18n="subtabOutlook">Next 4 months (outlook)</button>
+      </div>
+      <h2 class="card-title" id="resultsLocation">Climate summary</h2>
+      <div class="climate-grid">
+        <div class="stat"><div class="stat-label" data-i18n="statRainLabel">Rainfall</div><div class="stat-value" id="statRain">—</div></div>
+        <div class="stat"><div class="stat-label" data-i18n="statTempLabel">Temperature</div><div class="stat-value" id="statTemp">—</div></div>
+        <div class="stat"><div class="stat-label" data-i18n="statHumLabel">Humidity</div><div class="stat-value" id="statHum">—</div></div>
+      </div>
+      <div id="weatherMap"></div>
+      <div class="crop-list" id="cropList"></div>
+    </div>
+  </section>
+
+  <!-- SOIL SCANNER -->
+  <section class="panel" id="panel-soil">
+    <div class="card">
+      <h2 class="card-title" data-i18n="soilTitle">Soil type scanner</h2>
+      <p class="card-desc" data-i18n="soilDesc">Upload a clear, close-up photo of soil (taken in daylight works best) to get an estimated soil type. Upload a second photo to compare two samples side by side.</p>
+
+      <div class="soil-upload-grid">
+        <label class="upload-box" id="uploadBoxA">
+          <input type="file" accept="image/*" id="soilFileA">
+          <div id="uploadContentA">
+            <div class="upload-label" data-i18n="sampleALabel">Sample A</div>
+            <div class="upload-hint" data-i18n="sampleAHint">Click to upload a soil photo</div>
+          </div>
+        </label>
+        <label class="upload-box" id="uploadBoxB">
+          <input type="file" accept="image/*" id="soilFileB">
+          <div id="uploadContentB">
+            <div class="upload-label" data-i18n="sampleBLabel">Sample B (optional)</div>
+            <div class="upload-hint" data-i18n="sampleBHint">Click to upload a second sample to compare</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="row" style="margin-top:16px;">
+        <button class="primary" id="analyzeSoilBtn" data-i18n="analyzeBtn">Analyze</button>
+        <button class="ghost" id="resetSoilBtn" data-i18n="clearBtn">Clear</button>
+      </div>
+      <div class="status-line err" id="soilStatus"></div>
+
+      <div class="soil-result" id="soilResultA">
+        <div class="swatch-row">
+          <div class="swatch" id="swatchA"></div>
+          <div>
+            <div class="soil-type-name" id="soilNameA">—</div>
+            <div class="soil-type-desc" id="soilDescA">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="soil-result" id="soilResultB">
+        <div class="swatch-row">
+          <div class="swatch" id="swatchB"></div>
+          <div>
+            <div class="soil-type-name" id="soilNameB">—</div>
+            <div class="soil-type-desc" id="soilDescB">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="compare-result" id="compareResult">
+        <div class="soil-type-name" id="compareTitle">—</div>
+        <div class="soil-type-desc" id="compareDesc">—</div>
+      </div>
+
+      <div class="disclaimer" data-i18n="soilDisclaimer">
+        <b>Honest note:</b> this is a colour-based estimate (hue, brightness, saturation of the photo), not a trained soil-classification model. It's useful as a quick indicator and demo, but for real planting decisions a physical jar test or a lab soil test is far more reliable. It will also reject photos that are mostly skin-tone pixels (e.g. a photo of a person) rather than trying to classify them as soil — this is a simple colour check, not real object detection, so it can occasionally be wrong. Good to mention both limitations if presenting the project.
+      </div>
+    </div>
+  </section>
+
+  <!-- FARMER ASSISTANT -->
+  <section class="panel" id="panel-assistant">
+    <div class="card">
+      <h2 class="card-title" data-i18n="assistantTitle">Farmer Assistant</h2>
+      <p class="card-desc" data-i18n="assistantDesc">Ask in plain language if you're not sure how to use the app — e.g. "how do I check the weather" or "what does 30% mean". It answers in your chosen language, and can read its answers out loud.</p>
+
+      <div class="log" id="chatLog" style="height:280px;"></div>
+
+      <div class="row" style="margin-top:14px;">
+        <input type="text" id="chatInput" data-i18n-placeholder="chatPlaceholder" placeholder="Type your question…">
+        <button class="primary" id="chatSendBtn" data-i18n="sendBtn">Send</button>
+      </div>
+      <div class="quick-locs" id="chatSuggestions" style="margin-top:12px;"></div>
+
+      <div class="disclaimer" data-i18n="assistantDisclaimer">
+        <b>Honest note:</b> this answers from a fixed set of common questions, translated into your chosen language — it's not a general AI that understands anything you type. It's built this way on purpose: it works instantly, free, with no internet or API key. If your project needs it to understand open-ended questions, that's a real upgrade (connecting a language model API) — ask me and I'll show you how, but it comes with an ongoing cost per message. The "listen" button uses your browser's built-in voice — not every language has a good voice installed on every device, so it may fall back to an English-accented voice.
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="panel-irrigation">
+    <div class="card">
+      <h2 class="card-title" data-i18n="irrigationTitle">Automated irrigation</h2>
+      <p class="card-desc" id="irrigationDesc" data-i18n="irrigationDesc">Simulates a soil moisture sensor. When moisture drops below <b style="color:var(--ochre)">30%</b>, the pump switches on automatically and runs — unattended — until moisture reaches <b style="color:var(--water-bright)">60%</b>.</p>
+
+      <div class="irrigation-layout">
+        <div class="gauge-wrap">
+          <div class="gauge">
+            <div class="gauge-fill" id="gaugeFill" style="height:45%;">
+              <div class="gauge-wave"></div>
+            </div>
+            <div class="gauge-readout">
+              <div class="gauge-pct" id="gaugePct">45%</div>
+              <div class="gauge-caption">soil moisture</div>
+            </div>
+          </div>
+          <div class="pump-badge" id="pumpBadge"><div class="pump-dot"></div><span id="pumpLabel">PUMP OFF</span></div>
+          <div class="controls">
+            <button class="primary" id="startBtn" data-i18n="startBtn">Start monitoring</button>
+            <button class="ghost" id="resetBtn" data-i18n="resetBtn">Reset</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="log" id="log"></div>
+          <div class="threshold-note" id="thresholdNote" data-i18n="thresholdNote">
+            <b>Low threshold:</b> 30% — triggers irrigation &nbsp;•&nbsp;
+            <b>Target:</b> 60% — stops irrigation &nbsp;•&nbsp;
+            <b>Safety cutoff:</b> stops pump if target isn't reached in time, flags for inspection
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IMPACT DASHBOARD -->
+  <section class="panel" id="panel-impact">
+    <div class="card">
+      <h2 class="card-title" data-i18n="impactTitle">Impact Dashboard</h2>
+      <p class="card-desc" data-i18n="impactDesc">Live usage pulled straight from the database — every number below comes from real activity in this app, not sample data.</p>
+      <div class="row">
+        <button class="ghost" id="refreshImpactBtn" data-i18n="refreshBtn">Refresh</button>
+      </div>
+      <div class="status-line" id="impactStatus"></div>
+      <div class="impact-grid">
+        <div class="stat"><div class="stat-label" data-i18n="statCropSearches">Crop searches</div><div class="stat-value" id="statCropSearches">—</div></div>
+        <div class="stat"><div class="stat-label" data-i18n="statSoilScans">Soil scans</div><div class="stat-value" id="statSoilScans">—</div></div>
+        <div class="stat"><div class="stat-label" data-i18n="statIrrigationEvents">Irrigation readings</div><div class="stat-value" id="statIrrigationEvents">—</div></div>
+        <div class="stat"><div class="stat-label" data-i18n="statRegions">Regions reached</div><div class="stat-value" id="statRegions">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title" data-i18n="topCropsTitle">Most-recommended crops</h2>
+      <div class="crop-list" id="topCropsList"></div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title" data-i18n="recentActivityTitle">Recent activity</h2>
+      <div class="log" id="activityLog"></div>
+    </div>
+  </section>
+
+  <footer data-i18n="footer">Climate data via Open-Meteo · irrigation logic simulated for demo</footer>
+</div>
+
+<script>
+  // ---------- Supabase configuration ----------
+  // Fill these in with YOUR project's values from Supabase:
+  // Project Settings > API > Project URL, and the "anon public" key.
+  // Leave as-is (empty) and the app still works fully — it just won't save
+  // data anywhere. Add your keys to turn on saving/history.
+  const SUPABASE_URL = "https://hxibimlbunhbejbougtt.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_f_oXrBb4vZ7nFynBBPs5pA_IRyZKwMC";
+
+  let supabaseClient = null;
+  const dbStatusEl = document.getElementById('dbStatus');
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    try {
+      supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      dbStatusEl.textContent = '● Connected to Supabase — data is being saved';
+      dbStatusEl.style.color = 'var(--sage)';
+    } catch(e) {
+      dbStatusEl.textContent = '● Supabase connection failed — check your URL/key';
+      dbStatusEl.className = 'status-line err';
+    }
+  } else {
+    dbStatusEl.textContent = '○ Supabase not configured yet — app works, but nothing is being saved (see supabase_schema.sql)';
+  }
+
+  async function saveToSupabase(table, row){
+    if(!supabaseClient) return; // silently skip if not configured
+    try {
+      const { error } = await supabaseClient.from(table).insert(row);
+      if(error) console.warn(`Supabase insert into ${table} failed:`, error.message);
+    } catch(e) {
+      console.warn('Supabase insert error:', e);
+    }
+  }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+      if(btn.dataset.tab === 'impact' && !impactLoadedOnce){
+        impactLoadedOnce = true;
+        loadImpactDashboard();
+      }
+    });
+  });
+
+  // ---------- Languages (all 11 official South African languages) ----------
+  // speechLang = best-effort BCP-47 tag for the Web Speech API. Many devices
+  // don't ship a voice for every South African language — the speak button
+  // falls back to whatever voice the browser has if an exact match isn't found.
+  const LANGUAGES = [
+    {code:'en',  native:'English',    eng:'English',            speechLang:'en-ZA'},
+    {code:'af',  native:'Afrikaans',  eng:'Afrikaans',          speechLang:'af-ZA'},
+    {code:'zu',  native:'isiZulu',    eng:'Zulu',               speechLang:'zu-ZA'},
+    {code:'xh',  native:'isiXhosa',   eng:'Xhosa',              speechLang:'xh-ZA'},
+    {code:'nso', native:'Sepedi',     eng:'Northern Sotho',     speechLang:'nso-ZA'},
+    {code:'st',  native:'Sesotho',    eng:'Southern Sotho',     speechLang:'st-ZA'},
+    {code:'tn',  native:'Setswana',   eng:'Tswana',             speechLang:'tn-ZA'},
+    {code:'ts',  native:'Xitsonga',   eng:'Tsonga',             speechLang:'ts-ZA'},
+    {code:'ss',  native:'siSwati',    eng:'Swati',              speechLang:'ss-ZA'},
+    {code:'ve',  native:'Tshivenda',  eng:'Venda',              speechLang:'ve-ZA'},
+    {code:'nr',  native:'isiNdebele', eng:'Ndebele',            speechLang:'nr-ZA'},
+  ];
+
+  const I18N = {
+    en:{ langModalTitle:"Which language do you speak?", langModalSub:"Choose a language and the app — including the Farmer Assistant — will use it.",
+      brandSub:"Smart Farming Advisor", tabAdvisor:"Crop Advisor", tabIrrigation:"Irrigation Monitor", tabSoil:"Soil Scanner", tabAssistant:"Farmer Assistant",
+      advisorTitle:"Where are you planting?", advisorDesc:"Pulls real rainfall, temperature and humidity for that location — either the last 8 weeks, or a 4-month-ahead seasonal outlook — and ranks which crops currently suit those conditions best.",
+      locPlaceholder:"e.g. Johannesburg, Polokwane, Bloemfontein…", fetchBtn:"Get recommendation", useLocationBtn:"📍 Use my location",
+      advisorNote2:"Works for any town or city anywhere in South Africa — including rural areas and farms with no fixed address — live weather is looked up by name or GPS, not from a fixed list.",
+      subtabRecent:"Past 8 weeks", subtabOutlook:"Next 4 months (outlook)", statRainLabel:"Rainfall", statTempLabel:"Temperature", statHumLabel:"Humidity",
+      soilTitle:"Soil type scanner", soilDesc:"Upload a clear, close-up photo of soil (taken in daylight works best) to get an estimated soil type. Upload a second photo to compare two samples side by side.",
+      sampleALabel:"Sample A", sampleAHint:"Click to upload a soil photo", sampleBLabel:"Sample B (optional)", sampleBHint:"Click to upload a second sample to compare",
+      analyzeBtn:"Analyze", clearBtn:"Clear",
+      soilDisclaimer:"<b>Honest note:</b> this is a colour-based estimate (hue, brightness, saturation of the photo), not a trained soil-classification model. It's useful as a quick indicator and demo, but for real planting decisions a physical jar test or a lab soil test is far more reliable. It will also reject photos that are mostly skin-tone pixels (e.g. a photo of a person) rather than trying to classify them as soil — this is a simple colour check, not real object detection, so it can occasionally be wrong. Good to mention both limitations if presenting the project.",
+      assistantTitle:"Farmer Assistant", assistantDesc:"Ask in plain language if you're not sure how to use the app — e.g. \"how do I check the weather\" or \"what does 30% mean\". It answers in your chosen language, and can read its answers out loud.",
+      chatPlaceholder:"Type your question…", sendBtn:"Send", speakBtn:"🔊 Listen",
+      assistantDisclaimer:"<b>Honest note:</b> this answers from a fixed set of common questions, translated into your chosen language — it's not a general AI that understands anything you type. It's built this way on purpose: it works instantly, free, with no internet or API key. If your project needs it to understand open-ended questions, that's a real upgrade (connecting a language model API) — ask me and I'll show you how, but it comes with an ongoing cost per message. The \"listen\" button uses your browser's built-in voice — not every language has a good voice installed on every device, so it may fall back to an English-accented voice.",
+      irrigationTitle:"Automated irrigation",
+      irrigationDesc:'Simulates a soil moisture sensor. When moisture drops below <b style="color:var(--ochre)">30%</b>, the pump switches on automatically and runs — unattended — until moisture reaches <b style="color:var(--water-bright)">60%</b>.',
+      startBtn:"Start monitoring", resetBtn:"Reset",
+      thresholdNote:'<b>Low threshold:</b> 30% — triggers irrigation &nbsp;•&nbsp; <b>Target:</b> 60% — stops irrigation &nbsp;•&nbsp; <b>Safety cutoff:</b> stops pump if target isn\u2019t reached in time, flags for inspection',
+      footer:"Climate data via Open-Meteo · irrigation logic simulated for demo", resultsLocationDefault:"Climate summary",
+      geoFetching:"Finding your location…", geoDone:"Using your current location.", geoDenied:"Couldn't get your location — check location permission is allowed, then try again.", geoUnsupported:"Your browser doesn't support location detection — please type your town name instead.",
+      welcomeChat:"Hi! Ask me anything about using this app — or tap one of the suggestions below.",
+      chatYou:"You", chatAssistant:"Assistant",
+      advisorFetching:'Fetching live climate data for "{loc}"…', advisorError:"Couldn't fetch data: {msg}", advisorUpdated:"Updated just now",
+      geoAutoFallback:"Couldn't detect your location automatically — showing {loc} instead. Tap 📍 Use my location, or type your town.",
+      pauseBtn:"Pause monitoring",
+      logPaused:"— monitoring paused —", logStarted:"Auto-irrigation system started. Monitoring soil moisture…",
+      logTargetReached:"Target moisture of {target}% reached.", logPumpOff:"PUMP OFF — closing water valve",
+      logSafetyCutoff:"Safety cutoff reached — stopping pump, flagging for inspection.",
+      logIrrigating:"Irrigating… current moisture: {moisture}%", logMoistureReading:"Soil moisture reading: {moisture}%",
+      logMoistureLow:"Moisture below {low}% — starting irrigation.", logPumpOn:"PUMP ON — opening water valve",
+      logReset:"System reset.", logReady:'Ready. Press "Start monitoring" to begin.',
+      pumpOnLabel:"PUMP ON", pumpOffLabel:"PUMP OFF",
+      soilRejectedBoth:"Both photos look like a picture of a person, not soil — please upload a close-up photo of soil instead.",
+      soilRejectedOne:"Sample {label} looks like a picture of a person, not soil — please upload a close-up photo of soil instead.",
+      compareSimilarTitle:"Samples look similar", compareSimilarDesc:"Both samples were classified as {type}. Colour distance: {dist} (lower = more similar).",
+      compareDifferentTitle:"Samples look different", compareDifferentDesc:"Sample A reads as {typeA}, Sample B reads as {typeB}. Colour distance: {dist} (higher = more different).",
+      fallbackAnswer:"I don't have an answer for that specific question yet. Try asking about: weather, crops, irrigation, soil scanning, or how the app works.",
+      tabImpact:"Impact Dashboard", refreshBtn:"Refresh",
+      impactTitle:"Impact Dashboard", impactDesc:"Live usage pulled straight from the database — every number below comes from real activity in this app, not sample data.",
+      statCropSearches:"Crop searches", statSoilScans:"Soil scans", statIrrigationEvents:"Irrigation readings", statRegions:"Regions reached",
+      topCropsTitle:"Most-recommended crops", recentActivityTitle:"Recent activity",
+      impactNoDb:"Connect Supabase (see supabase_schema.sql) to see live usage data here.",
+      impactLoading:"Loading live data…", impactError:"Couldn't load dashboard data: {msg}",
+      impactEmpty:"No activity yet — try the other tabs to generate some data.",
+      activitySearch:"Crop search: {loc} → top pick {crop}", activityScan:"Soil scan: sample classified as {type}",
+      activityPumpOn:"Irrigation: pump switched ON (moisture low)", activityPumpOff:"Irrigation: pump switched OFF (target reached)", activitySafety:"Irrigation: safety cutoff triggered",
+      suggestions:['How do I check the weather?','What does 30% mean?','How do I scan my soil?','How does this app work?'],
+      faq:[
+        {k:['weather','climate','rain','forecast'], a:'Go to the "Crop Advisor" tab, type your town\u2019s name (or tap "Use my location"), and press "Get recommendation". You can switch between "Past 8 weeks" and "Next 4 months" to see recent or upcoming weather, and a map will show the conditions.'},
+        {k:['crop','plant','what to grow','recommend'], a:'The Crop Advisor tab looks at real weather for your area — anywhere in South Africa, including rural areas — and shows the top 3 crops that suit current conditions, with a match score for each.'},
+        {k:['30','threshold','irrigation','pump','water','moisture'], a:'The Irrigation Monitor watches soil moisture. When it drops below 30%, the pump switches on automatically and runs until moisture reaches 60%, then switches off \u2014 no one needs to be there.'},
+        {k:['soil','scan','photo','picture','type of soil'], a:'Go to "Soil Scanner", upload a clear daylight photo of your soil, and press "Analyze". It will estimate the soil type from its colour, and will reject photos that look like a person rather than soil. You can upload two photos to compare them.'},
+        {k:['save','history','database','record','supabase'], a:'If this app has been connected to a database, your crop searches, irrigation events, and soil scans are automatically saved so you can look back at them later.'},
+        {k:['start','begin','how does this work','help','confused','lost'], a:'This app has 3 main tools: Crop Advisor (what to plant), Irrigation Monitor (automatic watering), and Soil Scanner (check your soil from a photo). Tap any tab at the top to try one.'},
+        {k:['province','location','town','city','rural','area'], a:'You can type any town or city into the Crop Advisor search box, or tap "Use my location" to detect it automatically \u2014 this works anywhere in South Africa, including rural farms, since weather is looked up live by GPS or name.'},
+        {k:['language','speak','translate'], a:'Tap the 🌐 button in the top corner any time to change the app\u2019s language, including this Assistant\u2019s answers.'},
+      ]},
+    af:{ langModalTitle:"Watter taal praat jy?", langModalSub:"Kies \u2019n taal en die hele app — insluitend die Boerassistent — sal dit gebruik.",
+      brandSub:"Slim Boerdery-Adviseur", tabAdvisor:"Gewasadviseur", tabIrrigation:"Besproeiingsmonitor", tabSoil:"Grondskandeerder", tabAssistant:"Boerassistent",
+      advisorTitle:"Waar plant jy?", advisorDesc:"Trek werklike reënval, temperatuur en humiditeit vir daardie plek — óf die laaste 8 weke, óf \u2019n 4-maande-vooruit seisoenale vooruitskatting — en rangskik watter gewasse tans die beste by daardie toestande pas.",
+      locPlaceholder:"bv. Johannesburg, Polokwane, Bloemfontein…", fetchBtn:"Kry aanbeveling", useLocationBtn:"📍 Gebruik my ligging",
+      advisorNote2:"Werk vir enige dorp of stad enige plek in Suid-Afrika — insluitend landelike gebiede en plase sonder \u2019n vaste adres — lewende weer word opgesoek volgens naam of GPS.",
+      subtabRecent:"Afgelope 8 weke", subtabOutlook:"Volgende 4 maande (vooruitskatting)", statRainLabel:"Reënval", statTempLabel:"Temperatuur", statHumLabel:"Humiditeit",
+      soilTitle:"Grondtipe-skandeerder", soilDesc:"Laai \u2019n duidelike, naby foto van grond op (in daglig geneem werk die beste) om \u2019n geskatte grondtipe te kry. Laai \u2019n tweede foto op om twee monsters langs mekaar te vergelyk.",
+      sampleALabel:"Monster A", sampleAHint:"Klik om \u2019n grondfoto op te laai", sampleBLabel:"Monster B (opsioneel)", sampleBHint:"Klik om \u2019n tweede monster op te laai om te vergelyk",
+      analyzeBtn:"Ontleed", clearBtn:"Maak skoon",
+      soilDisclaimer:"<b>Eerlike opmerking:</b> dit is \u2019n kleurgebaseerde skatting (tint, helderheid, versadiging van die foto), nie \u2019n geoefende grondklassifikasiemodel nie. Dit is nuttig as \u2019n vinnige aanduiding en demo, maar vir werklike plantingsbesluite is \u2019n fisiese kruiktoets of \u2019n laboratoriumtoets baie meer betroubaar. Dit sal ook foto\u2019s wat meestal veltoonkleure is (bv. \u2019n foto van \u2019n persoon) verwerp eerder as om dit as grond te probeer klassifiseer — dit is \u2019n eenvoudige kleurtoets, nie regte objekherkenning nie, so dit kan soms verkeerd wees.",
+      assistantTitle:"Boerassistent", assistantDesc:"Vra in gewone taal as jy nie seker is hoe om die app te gebruik nie — bv. \"hoe kyk ek na die weer\" of \"wat beteken 30%\". Dit antwoord in jou gekose taal, en kan sy antwoorde hardop voorlees.",
+      chatPlaceholder:"Tik jou vraag…", sendBtn:"Stuur", speakBtn:"🔊 Luister",
+      assistantDisclaimer:"<b>Eerlike opmerking:</b> dit antwoord vanaf \u2019n vaste stel algemene vrae, vertaal in jou gekose taal — dit is nie \u2019n algemene KI wat enigiets verstaan wat jy tik nie. Die \"luister\"-knoppie gebruik jou blaaier se ingeboude stem — nie elke taal het \u2019n goeie stem op elke toestel geïnstalleer nie, so dit kan na \u2019n Engelse aksent teruggval.",
+      irrigationTitle:"Outomatiese besproeiing",
+      irrigationDesc:'Simuleer \u2019n grondvog-sensor. Wanneer vog onder <b style="color:var(--ochre)">30%</b> daal, skakel die pomp outomaties aan en loop — onbeheer — totdat vog <b style="color:var(--water-bright)">60%</b> bereik.',
+      startBtn:"Begin monitering", resetBtn:"Herstel",
+      thresholdNote:'<b>Lae drempel:</b> 30% — begin besproeiing &nbsp;•&nbsp; <b>Teiken:</b> 60% — stop besproeiing &nbsp;•&nbsp; <b>Veiligheidsafsny:</b> stop pomp as teiken nie betyds bereik word nie, merk vir inspeksie',
+      footer:"Klimaatdata via Open-Meteo · besproeiingslogika gesimuleer vir demo", resultsLocationDefault:"Klimaatopsomming",
+      geoFetching:"Soek jou ligging…", geoDone:"Jou huidige ligging word gebruik.", geoDenied:"Kon nie jou ligging kry nie — maak seker liggingtoestemming is toegelaat, probeer dan weer.", geoUnsupported:"Jou blaaier ondersteun nie liggingopsporing nie — tik asseblief jou dorp se naam in.",
+      welcomeChat:"Hallo! Vra my enigiets oor hoe om hierdie app te gebruik — of tik op een van die voorstelle hieronder.",
+      chatYou:"Jy", chatAssistant:"Assistent",
+      advisorFetching:'Kry lewende klimaatdata vir "{loc}"…', advisorError:"Kon nie data kry nie: {msg}", advisorUpdated:"Nou net opgedateer",
+      geoAutoFallback:"Kon nie jou ligging outomaties opspoor nie — wys nou {loc} in plaas daarvan. Tik 📍 Gebruik my ligging, of tik jou dorp in.",
+      pauseBtn:"Pouseer monitering",
+      logPaused:"— monitering gepouseer —", logStarted:"Outomatiese besproeiingstelsel begin. Grondvog word gemonitor…",
+      logTargetReached:"Teikenvog van {target}% bereik.", logPumpOff:"POMP AF — waterklep word toegemaak",
+      logSafetyCutoff:"Veiligheidsafsny bereik — pomp gestop, gemerk vir inspeksie.",
+      logIrrigating:"Besproei tans… huidige vog: {moisture}%", logMoistureReading:"Grondvoglesing: {moisture}%",
+      logMoistureLow:"Vog onder {low}% — besproeiing begin.", logPumpOn:"POMP AAN — waterklep word oopgemaak",
+      logReset:"Stelsel herstel.", logReady:'Gereed. Druk "Begin monitering" om te begin.',
+      pumpOnLabel:"POMP AAN", pumpOffLabel:"POMP AF",
+      soilRejectedBoth:"Albei foto's lyk soos 'n foto van 'n persoon, nie grond nie — laai asseblief eerder 'n nabyfoto van grond op.",
+      soilRejectedOne:"Monster {label} lyk soos 'n foto van 'n persoon, nie grond nie — laai asseblief eerder 'n nabyfoto van grond op.",
+      compareSimilarTitle:"Monsters lyk eners", compareSimilarDesc:"Albei monsters is as {type} geklassifiseer. Kleurafstand: {dist} (laer = meer eners).",
+      compareDifferentTitle:"Monsters lyk verskillend", compareDifferentDesc:"Monster A lees as {typeA}, Monster B lees as {typeB}. Kleurafstand: {dist} (hoër = meer verskillend).",
+      fallbackAnswer:"Ek het nog nie 'n antwoord op daardie spesifieke vraag nie. Probeer vra oor: weer, gewasse, besproeiing, grondskandering, of hoe die app werk.",
+      tabImpact:"Impakskerm", refreshBtn:"Verfris",
+      impactTitle:"Impakskerm", impactDesc:"Lewende gebruiksdata reguit uit die databasis — elke syfer hieronder kom van werklike aktiwiteit in hierdie app, nie voorbeelddata nie.",
+      statCropSearches:"Gewassoektogte", statSoilScans:"Grondskanderings", statIrrigationEvents:"Besproeiingslesings", statRegions:"Areas bereik",
+      topCropsTitle:"Mees-aanbevole gewasse", recentActivityTitle:"Onlangse aktiwiteit",
+      impactNoDb:"Koppel Supabase (sien supabase_schema.sql) om lewende gebruiksdata hier te sien.",
+      impactLoading:"Lewende data word gelaai…", impactError:"Kon nie skermdata laai nie: {msg}",
+      impactEmpty:"Nog geen aktiwiteit nie — probeer die ander oortjies om data te genereer.",
+      activitySearch:"Gewassoektog: {loc} → topkeuse {crop}", activityScan:"Grondskandering: monster geklassifiseer as {type}",
+      activityPumpOn:"Besproeiing: pomp AAN geskakel (vog laag)", activityPumpOff:"Besproeiing: pomp AF geskakel (teiken bereik)", activitySafety:"Besproeiing: veiligheidsafsny geaktiveer",
+      suggestions:['Hoe kyk ek na die weer?','Wat beteken 30%?','Hoe skandeer ek my grond?','Hoe werk hierdie app?'],
+      faq:[
+        {k:['weer','klimaat','reën','vooruitskatting','forecast'], a:'Gaan na die "Gewasadviseur"-oortjie, tik jou dorp se naam in (of tik "Gebruik my ligging"), en druk "Kry aanbeveling". Jy kan wissel tussen "Afgelope 8 weke" en "Volgende 4 maande".'},
+        {k:['gewas','plant','wat om te plant','aanbeveel'], a:'Die Gewasadviseur-oortjie kyk na werklike weer vir jou area — enige plek in Suid-Afrika, insluitend landelike gebiede — en wys die top 3 gewasse wat by huidige toestande pas.'},
+        {k:['30','drempel','besproeiing','pomp','water','vog'], a:'Die Besproeiingsmonitor hou grondvog dop. Wanneer dit onder 30% daal, skakel die pomp outomaties aan totdat vog 60% bereik, dan skakel dit af.'},
+        {k:['grond','skandeer','foto','prent','tipe grond'], a:'Gaan na "Grondskandeerder", laai \u2019n duidelike daglig-foto van jou grond op, en druk "Ontleed". Dit verwerp foto\u2019s wat soos \u2019n persoon lyk eerder as grond.'},
+        {k:['stoor','geskiedenis','databasis','rekord','supabase'], a:'As hierdie app aan \u2019n databasis gekoppel is, word jou gewassoektogte, besproeiingsgebeurtenisse en grondskanderings outomaties gestoor.'},
+        {k:['begin','hoe werk dit','help','verward','verlore'], a:'Hierdie app het 3 hoofinstrumente: Gewasadviseur, Besproeiingsmonitor en Grondskandeerder. Tik enige oortjie bo-aan om een te probeer.'},
+        {k:['provinsie','ligging','dorp','stad','landelik','area'], a:'Jy kan enige dorp of stad in die soekblokkie tik, of "Gebruik my ligging" tik om dit outomaties op te spoor — dit werk enige plek in Suid-Afrika, insluitend landelike plase.'},
+        {k:['taal','praat','vertaal'], a:'Tik enige tyd op die 🌐-knoppie bo-aan om die app se taal te verander, insluitend hierdie Assistent se antwoorde.'},
+      ]},
+    zu:{ langModalTitle:"Ukhuluma luphi ulimi?", langModalSub:"Khetha ulimi futhi uhlelo lonke — kufaka phakathi umSizi wesiLimi — luzolusebenzisa.",
+      brandSub:"UmEluleki Wolimo Ohlakaniphile", tabAdvisor:"UmEluleki Wezitshalo", tabIrrigation:"Ukubhekwa Kokunisela", tabSoil:"Isikena Somhlabathi", tabAssistant:"UmSizi wesiLimi",
+      advisorTitle:"Uzotshala kuphi?", advisorDesc:"Ithatha izinga lemvula, izinga lokushisa nomswakama wangempela kuleyo ndawo — noma amasonto ayi-8 edlule, noma isibikezelo senkathi sezinyanga ezi-4 ezizayo — bese ihlela ukuthi yiziphi izitshalo ezifanele izimo ezikhona njengamanje.",
+      locPlaceholder:"isb. Johannesburg, Polokwane, Bloemfontein…", fetchBtn:"Thola isincomo", useLocationBtn:"📍 Sebenzisa indawo yami",
+      advisorNote2:"Isebenza kunoma iyiphi idolobha noma idolobhana kuyo yonke iNingizimu Afrika — kuhlanganise nezindawo zasemakhaya namapulazi angenayo ikheli eliqinile — isimo sezulu sitholakala ngegama noma nge-GPS.",
+      subtabRecent:"Amasonto ayi-8 edlule", subtabOutlook:"Izinyanga ezi-4 ezizayo (isibikezelo)", statRainLabel:"Imvula", statTempLabel:"Ukushisa", statHumLabel:"Umswakama",
+      soilTitle:"Isikena lohlobo lomhlabathi", soilDesc:"Layisha isithombe esicacile, esiseduze somhlabathi (esithathwe emini kusebenza kahle kakhulu) ukuze uthole uhlobo lomhlabathi olulinganiselwe. Layisha isithombe sesibili ukuqhathanisa amasampula amabili.",
+      sampleALabel:"Isampula A", sampleAHint:"Chofoza ukuze ulayishe isithombe somhlabathi", sampleBLabel:"Isampula B (akudingekile)", sampleBHint:"Chofoza ukuze ulayishe isampula sesibili sokuqhathanisa",
+      analyzeBtn:"Hlaziya", clearBtn:"Sula",
+      soilDisclaimer:"<b>Iphuzu leqiniso:</b> lena inani elilinganiselwe elisekelwe embalabala (i-hue, ukukhanya, i-saturation yesithombe), akuyona imodeli ehlelwe yokuhlukanisa umhlabathi. Kusiza njengesibonakaliso esisheshayo nesibonelo, kodwa ezinqumweni zangempela zokutshala ukuhlolwa kwenkonzo yomhlabathi yangempela noma ukuhlolwa kwelabhorethri kuthembekile kakhulu. Izokwenqaba nezithombe ezigcwele imibala efana nesikhumba (isb. isithombe somuntu) kunokuzama ukuzihlukanisa njengomhlabathi.",
+      assistantTitle:"UmSizi wesiLimi", assistantDesc:"Buza ngolimi olulula uma ungaqinisekile ukuthi usebenzise kanjani uhlelo — isb. \"ngibheka kanjani isimo sezulu\" noma \"kusho ukuthini u-30%\". Uphendula ngolimi olukhethile, futhi ungafunda izimpendulo zawo kalula.",
+      chatPlaceholder:"Bhala umbuzo wakho…", sendBtn:"Thumela", speakBtn:"🔊 Lalela",
+      assistantDisclaimer:"<b>Iphuzu leqiniso:</b> lokhu kuphendula kusuka kusethi enqunyiwe yemibuzo evamile, ehunyushelwe olimini olukhethile — akusona i-AI evamile eqonda noma yini oyibhalayo. Inkinobho \"lalela\" isebenzisa izwi elakhelwe kubrawuza yakho — akulona lonke ulimi olunezwi elihle efakiwe kuwo wonke amadivayisi, ngakho ingase ibuyele ezweni elinephimbo lesiNgisi.",
+      irrigationTitle:"Ukunisela okuzenzakalelayo",
+      irrigationDesc:'Ilingisa isinzwa somswakama womhlabathi. Uma umswakama uwela ngaphansi kuka-<b style="color:var(--ochre)">30%</b>, ipompo ivuleka ngokuzenzakalela futhi isebenze — ngaphandle kokugadwa — kuze kube umswakama ufinyelela ku-<b style="color:var(--water-bright)">60%</b>.',
+      startBtn:"Qala ukubheka", resetBtn:"Setha kabusha",
+      thresholdNote:'<b>Izinga eliphansi:</b> 30% — kuqalisa ukunisela &nbsp;•&nbsp; <b>Umgomo:</b> 60% — kumisa ukunisela &nbsp;•&nbsp; <b>Ukuvala kokuphepha:</b> imisa ipompo uma umgomo ungafinyelelwa ngesikhathi, iphawule ukuhlolwa',
+      footer:"Idatha yesimo sezulu ivela ku-Open-Meteo · uhlelo lokunisela lulingiswe njengesibonelo", resultsLocationDefault:"Isifinyezo sesimo sezulu",
+      geoFetching:"Kutholwa indawo yakho…", geoDone:"Kusetshenziswa indawo yakho yamanje.", geoDenied:"Ayikwazanga ukuthola indawo yakho — qinisekisa ukuthi imvume yendawo ivumelekile, bese uzama futhi.", geoUnsupported:"Isiphequluli sakho asisekeli ukutholwa kwendawo — sicela ubhale igama ledolobhana lakho.",
+      welcomeChat:"Sawubona! Ngibuze noma yini mayelana nokusebenzisa lolu hlelo — noma uthinte esinye seziphakamiso ezingezansi.",
+      chatYou:"Wena", chatAssistant:"Umsizi",
+      advisorFetching:'Kulandwa idatha yesimo sezulu yamanje ye-"{loc}"…', advisorError:"Ayikwazanga ukulanda idatha: {msg}", advisorUpdated:"Ibuyekezwe manje",
+      geoAutoFallback:"Ayikwazanga ukuthola indawo yakho ngokuzenzakalela — ibonisa i-{loc} esikhundleni. Thinta 📍 Sebenzisa indawo yami, noma ubhale idolobhana lakho.",
+      pauseBtn:"Misa ukubheka okwesikhashana",
+      logPaused:"— ukubheka kumisiwe okwesikhashana —", logStarted:"Uhlelo lokunisela ngokuzenzakalela luqalile. Kubhekwa umswakama womhlabathi…",
+      logTargetReached:"Umgomo womswakama we-{target}% ufinyeliwe.", logPumpOff:"IPHOMPU IVALIWE — kuvalwa ivalvu yamanzi",
+      logSafetyCutoff:"Kufinyelelwe ekuvaleni kokuphepha — ipompo imisiwe, iphawuliwe ukuze ihlolwe.",
+      logIrrigating:"Kunisela… umswakama wamanje: {moisture}%", logMoistureReading:"Ukufundwa komswakama womhlabathi: {moisture}%",
+      logMoistureLow:"Umswakama ungaphansi kuka-{low}% — kuqala ukunisela.", logPumpOn:"IPHOMPU IVULIWE — kuvulwa ivalvu yamanzi",
+      logReset:"Uhlelo lusethwe kabusha.", logReady:'Kulungile. Cindezela "Qala ukubheka" ukuze uqale.',
+      pumpOnLabel:"IPHOMPU IVULIWE", pumpOffLabel:"IPHOMPU IVALIWE",
+      soilRejectedBoth:"Zombili izithombe zibukeka njengesithombe somuntu, hhayi umhlabathi — sicela ulayishe isithombe esiseduze somhlabathi kunalokho.",
+      soilRejectedOne:"Isampula {label} ibukeka njengesithombe somuntu, hhayi umhlabathi — sicela ulayishe isithombe esiseduze somhlabathi kunalokho.",
+      compareSimilarTitle:"Amasampula abukeka efana", compareSimilarDesc:"Womabili amasampula ahlukaniswe njenge-{type}. Ibanga lombala: {dist} (eliphansi = kufana kakhulu).",
+      compareDifferentTitle:"Amasampula abukeka ehlukile", compareDifferentDesc:"Isampula A ifundeka njenge-{typeA}, Isampula B ifundeka njenge-{typeB}. Ibanga lombala: {dist} (eliphakeme = kwehlukile kakhulu).",
+      fallbackAnswer:"Angikatholi impendulo yalowo mbuzo okwamanje. Zama ukubuza mayelana ne: isimo sezulu, izitshalo, ukunisela, ukuskena komhlabathi, noma indlela lolu hlelo olusebenza ngayo.",
+      tabImpact:"Ideshibhodi Yomthelela", refreshBtn:"Vuselela",
+      impactTitle:"Ideshibhodi Yomthelela", impactDesc:"Ukusetshenziswa kwangempela okuvela ngqo esizindalwazini — inombolo ngayinye ngezansi ivela emsebenzini wangempela kule app, hhayi idatha yesibonelo.",
+      statCropSearches:"Ukusesha kwezitshalo", statSoilScans:"Ukuskena komhlabathi", statIrrigationEvents:"Ukufundwa kokunisela", statRegions:"Izifunda ezifinyelelwe",
+      topCropsTitle:"Izitshalo eziyincomeka kakhulu", recentActivityTitle:"Umsebenzi wamanje",
+      impactNoDb:"Xhuma i-Supabase (bheka i-supabase_schema.sql) ukuze ubone idatha yokusetshenziswa yangempela lapha.",
+      impactLoading:"Kulayishwa idatha yangempela…", impactError:"Ayikwazanga ukulayisha idatha yeshibhodi: {msg}",
+      impactEmpty:"Akukabi bikho msebenzi — zama amanye amathebhu ukuze kwakhiwe idatha.",
+      activitySearch:"Ukusesha kwesitshalo: {loc} → okuqoke kakhulu {crop}", activityScan:"Ukuskena komhlabathi: isampula lihlukaniswe njenge-{type}",
+      activityPumpOn:"Ukunisela: ipompo ivuliwe (umswakama uphansi)", activityPumpOff:"Ukunisela: ipompo ivaliwe (umgomo ufinyelelwe)", activitySafety:"Ukunisela: ukuvala kokuphepha kuqaliswe",
+      suggestions:['Ngibheka kanjani isimo sezulu?','Kusho ukuthini u-30%?','Ngiskena kanjani umhlabathi wami?','Lisebenza kanjani lolu hlelo?'],
+      faq:[
+        {k:['isimo sezulu','izulu','imvula','isibikezelo','weather'], a:'Iya kuthebhu ethi "UmEluleki Wezitshalo", ubhale igama ledolobhana lakho (noma uthinte "Sebenzisa indawo yami"), bese ucindezela "Thola isincomo". Ungashintsha phakathi kuka "Amasonto ayi-8 edlule" no "Izinyanga ezi-4 ezizayo".'},
+        {k:['isitshalo','tshala','ukutshala','ncoma'], a:'Ithebhu i-UmEluleki Wezitshalo ibheka isimo sezulu sangempela sendawo yakho — noma yikuphi eNingizimu Afrika, kuhlanganise nezindawo zasemakhaya — bese ikhombisa izitshalo ezi-3 eziphambili ezifanele izimo zamanje.'},
+        {k:['30','umgomo','ukunisela','ipompo','amanzi','umswakama'], a:'Ukubhekwa Kokunisela kubheka umswakama womhlabathi. Uma uwela ngaphansi kuka-30%, ipompo ivuleka ize ifinyelele ku-60%, bese ivalwa.'},
+        {k:['umhlabathi','skena','isithombe','uhlobo lomhlabathi'], a:'Iya ku "Isikena Somhlabathi", ulayishe isithombe esicacile somhlabathi, bese ucindezela "Hlaziya". Izokwenqaba izithombe ezibukeka njengabantu esikhundleni somhlabathi.'},
+        {k:['gcina','umlando','isizindalwazi','irekhodi','supabase'], a:'Uma lolu hlelo luxhunywe kusizindalwazi, ukusesha kwakho kwezitshalo, izigameko zokunisela, nokuskena komhlabathi kuyagcinwa ngokuzenzakalela.'},
+        {k:['qala','lisebenza kanjani','siza','ngiyadideka','ngilahlekile'], a:'Lolu hlelo lunezinsiza ezi-3 eziyinhloko: UmEluleki Wezitshalo, Ukubhekwa Kokunisela, neSikena Somhlabathi. Thinta noma iyiphi ithebhu ngenhla ukuze uzame eyodwa.'},
+        {k:['isifundazwe','indawo','idolobha','idolobhana','isigodi'], a:'Ungabhala noma iliphi idolobha noma idolobhana ebhokisini losesho, noma uthinte "Sebenzisa indawo yami" ukuze itholwe ngokuzenzakalela — lokhu kusebenza noma kuphi eNingizimu Afrika, kuhlanganise namapulazi asemakhaya.'},
+        {k:['ulimi','khuluma','humusha'], a:'Thinta inkinobho ye-🌐 ephezulu noma nini ukushintsha ulimi lohlelo, kuhlanganise nezimpendulo zalo mSizi.'},
+      ]},
+  };
+  // For languages without a full human-reviewed translation yet, fall back to
+  // English for FAQ answers but keep the UI chrome translated where provided
+  // below — this keeps the app usable everywhere while being honest that
+  // deeper coverage is still needed for these.
+  const PARTIAL_I18N = {
+    xh:{ langModalTitle:"Uthetha luphi ulwimi?", brandSub:"Umcebisi Wolimo Osebenza Ngobuchule", tabAdvisor:"Umcebisi Wezityalo", tabIrrigation:"Ukujongwa Konkcenkceshelo", tabSoil:"Isikena Somhlaba", tabAssistant:"Umncedisi Womlimi",
+      fetchBtn:"Fumana ingcebiso", useLocationBtn:"📍 Sebenzisa indawo yam", subtabRecent:"Iiveki ezi-8 ezidlulileyo", subtabOutlook:"Iinyanga ezi-4 ezizayo",
+      analyzeBtn:"Hlalutya", clearBtn:"Sula", sendBtn:"Thumela", speakBtn:"🔊 Mamela", startBtn:"Qalisa ukujonga", resetBtn:"Seta kwakhona",
+      geoFetching:"Ifumana indawo yakho…", geoDone:"Kusetyenziswa indawo yakho yangoku.", geoDenied:"Ayikwazanga ukufumana indawo yakho.", geoUnsupported:"Isikhangeli sakho asixhasi ukufunyanwa kwendawo.",
+      welcomeChat:"Molo! Ndibuze nantoni na ngokusebenzisa le app, okanye ucofe esinye sezindululo ezingezantsi." },
+    nso:{ langModalTitle:"O bolela leleme lefe?", brandSub:"Mohlahli wa Temo ye Bohlale", tabAdvisor:"Mohlahli wa Dibjalo", tabIrrigation:"Tebelelo ya Nosetso", tabSoil:"Sekano sa Mmu", tabAssistant:"Mothuši wa Molemi",
+      fetchBtn:"Hwetša tšhišinyo", useLocationBtn:"📍 Diriša lefelo la ka", subtabRecent:"Dibeke tše 8 tše fetilego", subtabOutlook:"Dikgwedi tše 4 tše tlago",
+      analyzeBtn:"Sekaseka", clearBtn:"Hlakola", sendBtn:"Romela", speakBtn:"🔊 Theetša", startBtn:"Thoma go beakanya", resetBtn:"Beela leswa",
+      geoFetching:"E hwetša lefelo la gago…", geoDone:"Go dirišwa lefelo la gago la gona bjale.", geoDenied:"Ga se ya kgona go hwetša lefelo la gago.", geoUnsupported:"Sefuralatši sa gago ga se thekge tlhwaelo ya lefelo.",
+      welcomeChat:"Dumela! Mpotšiše selo le ge e le sefe ka go diriša app ye, goba o kgotle ye nngwe ya ditšhišinyo ka mo tlase." },
+    st:{ langModalTitle:"O bua puo efe?", brandSub:"Moeletsi wa Temo o Bohlale", tabAdvisor:"Moeletsi wa Limela", tabIrrigation:"Tlhokomelo ya Nosetso", tabSoil:"Sekaneli sa Mobu", tabAssistant:"Mothusi wa Molemi",
+      fetchBtn:"Fumana tlhahiso", useLocationBtn:"📍 Sebedisa sebaka sa ka", subtabRecent:"Libeke tse 8 tse fetileng", subtabOutlook:"Likhoeli tse 4 tse tlang",
+      analyzeBtn:"Sekaseka", clearBtn:"Hlakola", sendBtn:"Romela", speakBtn:"🔊 Mamela", startBtn:"Qala ho lekola", resetBtn:"Behela hape",
+      geoFetching:"E fumana sebaka sa hao…", geoDone:"Ho sebediswa sebaka sa hao sa hona joale.", geoDenied:"E sitiloe ho fumana sebaka sa hao.", geoUnsupported:"Browser ea hao ha e tšehetse ho fumanoa ha sebaka.",
+      welcomeChat:"Dumela! Mpotse eng kapa eng ka tšebediso ea app ena, kapa u tobetse e 'ngoe ea litlhahiso ka tlase." },
+    tn:{ langModalTitle:"O bua puo efe?", brandSub:"Mogakolodi wa Temothuo e e Botlhale", tabAdvisor:"Mogakolodi wa Dijalo", tabIrrigation:"Tlhokomelo ya Nosetso", tabSoil:"Sekano sa Mmu", tabAssistant:"Mothusi wa Molemi",
+      fetchBtn:"Fitlhela kgakololo", useLocationBtn:"📍 Dirisa lefelo la me", subtabRecent:"Dibeke tse 8 tse di fetileng", subtabOutlook:"Dikgwedi tse 4 tse di tlang",
+      analyzeBtn:"Sekaseka", clearBtn:"Phimola", sendBtn:"Romela", speakBtn:"🔊 Reetsa", startBtn:"Simolola go tlhatlhoba", resetBtn:"Baya sešwa",
+      geoFetching:"E batla lefelo la gago…", geoDone:"Go dirisiwa lefelo la gago la jaanong.", geoDenied:"E paletswe ke go bona lefelo la gago.", geoUnsupported:"Sebatli sa gago ga se tshegetse go fitlhelwa ga lefelo.",
+      welcomeChat:"Dumela! Mpotse sepe fela ka go dirisa app e, kgotsa tobetsa nngwe ya dikatlanegiso tse di kwa tlase." },
+    ts:{ langModalTitle:"U vulavula ririmi rihi?", brandSub:"Mutsundzuxi wa Vurimi lebyi Tlhariheke", tabAdvisor:"Mutsundzuxi wa Swimilana", tabIrrigation:"Ku Languteriwa ka Ku Sirhilela", tabSoil:"Xikanelo xa Misava", tabAssistant:"Mupfuni wa Murimi",
+      fetchBtn:"Kuma xitsundzuxo", useLocationBtn:"📍 Tirhisa ndhawu ya mina", subtabRecent:"Mavhiki ya 8 lama hundzeke", subtabOutlook:"Tin'hweti ta 4 leti taka",
+      analyzeBtn:"Kambisisa", clearBtn:"Susa", sendBtn:"Rhumela", speakBtn:"🔊 Yingisela", startBtn:"Sungula ku languta", resetBtn:"Vekela",
+      geoFetching:"Yi kuma ndhawu ya wena…", geoDone:"Ku tirhisiwa ndhawu ya wena ya sweswi.", geoDenied:"A yi swi kotanga ku kuma ndhawu ya wena.", geoUnsupported:"Buruzara ya wena a yi seketeli ku kumiwa ka ndhawu.",
+      welcomeChat:"Avuxeni! Ndzi vutise xin'wana na xin'wana hi ku tirhisa app leyi, kumbe u tlanga eka xin'wana xa switsundzuxo laha hansi." },
+    ss:{ langModalTitle:"Ukhuluma yiphi lulwimi?", brandSub:"Umeluleki Wetekulima Lohlakaniphile", tabAdvisor:"Umeluleki Wetitjalo", tabIrrigation:"Kucashunwa Kwekunisela", tabSoil:"Sikena Semhlabatsi", tabAssistant:"Umsiti Wemlimi",
+      fetchBtn:"Thola sincomo", useLocationBtn:"📍 Sebentisa indzawo yami", subtabRecent:"Emaviki lasiphohlongo lendlule", subtabOutlook:"Tinyanga letine letitako",
+      analyzeBtn:"Hlatiya", clearBtn:"Sula", sendBtn:"Tfumela", speakBtn:"🔊 Lalela", startBtn:"Cala kucashunwa", resetBtn:"Setja kabusha",
+      geoFetching:"Kutfola indzawo yakho…", geoDone:"Kusetjentiswa indzawo yakho yanyalo.", geoDenied:"Akukwazanga kutfola indzawo yakho.", geoUnsupported:"Sikhangeli sakho asisekeli kutfolwa kwendzawo.",
+      welcomeChat:"Sawubona! Ngibute nobe ngabe yini mayelana nekusebentisa le app, nobe ucindzetele lokunye kwekutfutfukisa ngentasi." },
+    ve:{ langModalTitle:"Ni luambo lufhio lune na amba ngalwo?", brandSub:"Mueletshedzi wa Vhulimi ha Vhutali", tabAdvisor:"Mueletshedzi wa Zwimela", tabIrrigation:"U Sedzwa ha Ndilelo", tabSoil:"Tshikanetho tsha Mavu", tabAssistant:"Muthusi wa Mulimi",
+      fetchBtn:"Wana ndayo", useLocationBtn:"📍 Shumisa fhethu hanga", subtabRecent:"Vhege dza 8 dzo fhiraho", subtabOutlook:"Miṅwedzi ya 4 i ḓaho",
+      analyzeBtn:"Saukanya", clearBtn:"Phumula", sendBtn:"Rumela", speakBtn:"🔊 Thetshelesa", startBtn:"Thoma u sedza", resetBtn:"Vhea hafhu",
+      geoFetching:"I khou wana fhethu hanu…", geoDone:"Hu khou shumiswa fhethu hanu ha zwino.", geoDenied:"A yo ngo kona u wana fhethu hanu.", geoUnsupported:"Buraujara yanu a i tikedzi u wanala ha fhethu.",
+      welcomeChat:"Ndaa! Mmbudzise tshithu na tshithu nga ha u shumisa app heyi, kana ni kwame kha tsiṅwe ya themendelo dzi re fhasi." },
+    nr:{ langModalTitle:"Ukhuluma liphi ilimi?", brandSub:"Umeluleki Wezokulima Ohlakaniphile", tabAdvisor:"Umeluleki Wezityalo", tabIrrigation:"Ukuqashwa Kokunisela", tabSoil:"Isikena Sehlabathi", tabAssistant:"Umsizi Womlimi",
+      fetchBtn:"Thola isincomo", useLocationBtn:"📍 Sebenzisa indawo yami", subtabRecent:"Amaveke ali-8 adlulileko", subtabOutlook:"Iinyanga eze-4 ezizako",
+      analyzeBtn:"Hlathulula", clearBtn:"Sula", sendBtn:"Thumela", speakBtn:"🔊 Lalela", startBtn:"Thoma ukuqapha", resetBtn:"Beka kutjha",
+      geoFetching:"Kutholwa indawo yakho…", geoDone:"Kusetjenziswa indawo yakho yanje.", geoDenied:"Akukghonakalanga ukuthola indawo yakho.", geoUnsupported:"Isiphequluli sakho asisekeli ukutholakala kwendawo.",
+      welcomeChat:"Lotjhani! Ngibuze nanyana yini malungana nokusebenzisa le-app, nofana uthintele okunye kwaokutjhiwo ngaphasi." },
+  };
+
+  let currentLang = localStorage.getItem('amanzi_lang') || null;
+
+  function t(key){
+    if(currentLang && I18N[currentLang] && I18N[currentLang][key] !== undefined) return I18N[currentLang][key];
+    if(currentLang && PARTIAL_I18N[currentLang] && PARTIAL_I18N[currentLang][key] !== undefined) return PARTIAL_I18N[currentLang][key];
+    return I18N.en[key];
+  }
+  // Like t(), but substitutes {placeholders} with values — used for status
+  // and log messages that need to embed a place name, number, etc, while
+  // still being fully translated.
+  function tf(key, vars){
+    let s = t(key);
+    if(vars) Object.keys(vars).forEach(k=>{ s = s.replace(new RegExp('\\{'+k+'\\}','g'), vars[k]); });
+    return s;
+  }
+  // Translated crop name/note lookup — falls back to the English profile
+  // text (from CROP_PROFILES, defined below) if the current language has
+  // no crop translations of its own.
+  function translatedCrop(p){
+    const idx = CROP_PROFILES.indexOf(p);
+    const list = (currentLang && CROP_I18N[currentLang]) || CROP_I18N.en;
+    return list[idx] || {name:p.name, note:p.note};
+  }
+
+  function applyLanguage(code){
+    currentLang = code;
+    localStorage.setItem('amanzi_lang', code);
+    const langInfo = LANGUAGES.find(l=>l.code===code) || LANGUAGES[0];
+    document.documentElement.lang = code;
+    document.getElementById('currentLangLabel').textContent = langInfo.native;
+
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const key = el.dataset.i18n;
+      const val = t(key);
+      if(val !== undefined) el.innerHTML = val;
+    });
+    // The irrigation start/pause button's label depends on run state, not
+    // just its data-i18n key, so re-apply that on top of the generic pass.
+    if(typeof running !== 'undefined' && typeof startBtn !== 'undefined'){
+      startBtn.textContent = running ? t('pauseBtn') : t('startBtn');
+    }
+    if(typeof pumpOn !== 'undefined' && typeof pumpLabel !== 'undefined'){
+      pumpLabel.textContent = pumpOn ? t('pumpOnLabel') : t('pumpOffLabel');
+    }
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+      const key = el.dataset.i18nPlaceholder;
+      const val = t(key);
+      if(val !== undefined) el.setAttribute('placeholder', val);
+    });
+    document.getElementById('langModalTitle').textContent = t('langModalTitle');
+    document.getElementById('langModalSub').textContent = t('langModalSub') || I18N.en.langModalSub;
+    if(document.getElementById('resultsCard').style.display === 'block'){
+      document.getElementById('resultsLocation').dataset.hasLocation || (document.getElementById('resultsLocation').textContent = t('resultsLocationDefault'));
+      // Re-render crop names/notes and the map popup in the new language,
+      // without re-saving to Supabase (this isn't a new search).
+      if(typeof lastPlace !== 'undefined' && lastPlace && typeof lastClimateByPeriod !== 'undefined' && lastClimateByPeriod[activePeriod]){
+        const climate = lastClimateByPeriod[activePeriod];
+        const scored = CROP_PROFILES.map(p=>({p, score: scoreCrop(p, climate)})).sort((a,b)=>b.score-a.score).slice(0,3);
+        renderResults(lastPlace, climate, scored);
+      }
+    }
+    if(typeof lastImpactRaw !== 'undefined' && lastImpactRaw){
+      renderImpactDashboard();
+    }
+    // Greet (or re-greet) the chat in the chosen language, but only once
+    // chatBubble/chatLog have actually been set up further down the script.
+    if(typeof chatBubble === 'function' && !chatLogStarted){
+      chatBubble(t('welcomeChat'), 'assistant');
+      chatLogStarted = true;
+    }
+  }
+
+  let chatLogStarted = false;
+
+  // Build language modal buttons
+  const langGrid = document.getElementById('langGrid');
+  LANGUAGES.forEach(l=>{
+    const btn = document.createElement('button');
+    btn.className = 'lang-opt';
+    btn.innerHTML = `<div class="native">${l.native}</div><div class="eng">${l.eng}</div>`;
+    btn.addEventListener('click', ()=>{
+      applyLanguage(l.code);
+      document.getElementById('langModal').classList.add('hidden');
+    });
+    langGrid.appendChild(btn);
+  });
+
+  document.getElementById('changeLangBtn').addEventListener('click', ()=>{
+    document.getElementById('langModal').classList.remove('hidden');
+  });
+
+  const hadStoredLang = !!currentLang;
+  // Translate the static chrome immediately (in the stored or default
+  // language) — this only touches DOM text, never chatBubble, so it's safe
+  // to run before the chat log is initialized later in this script.
+  (function initialChromeTranslation(){
+    const code = currentLang || 'en';
+    currentLang = code;
+    localStorage.setItem('amanzi_lang', code);
+    const langInfo = LANGUAGES.find(l=>l.code===code) || LANGUAGES[0];
+    document.documentElement.lang = code;
+    document.getElementById('currentLangLabel').textContent = langInfo.native;
+    document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{ el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)); });
+    document.getElementById('langModalTitle').textContent = t('langModalTitle');
+    document.getElementById('langModalSub').textContent = t('langModalSub') || I18N.en.langModalSub;
+  })();
+  if(!hadStoredLang){
+    document.getElementById('langModal').classList.remove('hidden');
+  }
+
+  // ---------- Crop profiles (ported from crop_recommender.py) ----------
+  const CROP_PROFILES = [
+    {name:"Maize", minR:15, maxR:45, minT:18, maxT:30, minH:45, maxH:75, note:"Staple crop, needs steady moderate rainfall through the season."},
+    {name:"Sorghum", minR:5, maxR:30, minT:20, maxT:33, minH:30, maxH:65, note:"Drought-tolerant, good choice in lower-rainfall areas."},
+    {name:"Dry beans", minR:15, maxR:40, minT:16, maxT:27, minH:45, maxH:70, note:"Sensitive to waterlogging, needs well-distributed rainfall."},
+    {name:"Tomatoes", minR:10, maxR:35, minT:18, maxT:29, minH:50, maxH:80, note:"Needs consistent moisture, benefits from irrigation support."},
+    {name:"Cabbage", minR:15, maxR:40, minT:12, maxT:25, minH:55, maxH:85, note:"Prefers cooler, humid conditions."},
+    {name:"Groundnuts (peanuts)", minR:8, maxR:30, minT:22, maxT:32, minH:35, maxH:65, note:"Drought-tolerant, prefers sandy, well-drained soil."},
+  ];
+
+  // Translated crop names/notes, same order as CROP_PROFILES above. Only
+  // en/af/zu are hand-filled for now — other languages fall back to English
+  // via translatedCrop() until a home-language speaker reviews them.
+  const CROP_I18N = {
+    en:[
+      {name:"Maize", note:"Staple crop, needs steady moderate rainfall through the season."},
+      {name:"Sorghum", note:"Drought-tolerant, good choice in lower-rainfall areas."},
+      {name:"Dry beans", note:"Sensitive to waterlogging, needs well-distributed rainfall."},
+      {name:"Tomatoes", note:"Needs consistent moisture, benefits from irrigation support."},
+      {name:"Cabbage", note:"Prefers cooler, humid conditions."},
+      {name:"Groundnuts (peanuts)", note:"Drought-tolerant, prefers sandy, well-drained soil."},
+    ],
+    af:[
+      {name:"Mielies", note:"'n Stapelgewas, benodig deurlopende matige reënval regdeur die seisoen."},
+      {name:"Sorghum", note:"Droogtebestand, 'n goeie keuse in laer-reënval gebiede."},
+      {name:"Droëbone", note:"Sensitief vir waterversadiging, benodig goed-verspreide reënval."},
+      {name:"Tamaties", note:"Benodig konstante vog, baat by besproeiingsondersteuning."},
+      {name:"Kool", note:"Verkies koeler, vogtige toestande."},
+      {name:"Grondbone", note:"Droogtebestand, verkies sanderige, goed-dreinerende grond."},
+    ],
+    zu:[
+      {name:"Umbila", note:"Isitshalo esiyisisekelo, sidinga imvula elinganiselwe eqhubekayo ngesikhathi sesizini."},
+      {name:"Amabele", note:"Ikhuthele ekomeni, ikhetho elihle ezindaweni ezinemvula encane."},
+      {name:"Ubhontshisi owomile", note:"Kunobungozi bamanzi amaningi, kudinga imvula ehlelekile."},
+      {name:"Utamatisi", note:"Kudinga umswakama oqhubekayo, kusiza ngokusekelwa ukunisela."},
+      {name:"Iklabishi", note:"Ithanda izimo ezipholile, ezinomswakama."},
+      {name:"Amantongomane", note:"Akhuthele ekomeni, athanda umhlabathi wesihlabathi ozikhipha kahle amanzi."},
+    ],
+  };
+
+  function factorScore(value, lo, hi){
+    if(value>=lo && value<=hi) return 1.0;
+    const span = (hi-lo) > 0 ? (hi-lo) : 1;
+    const distance = value<lo ? (lo-value) : (value-hi);
+    return Math.max(0, 1 - distance/span);
+  }
+  function scoreCrop(p, climate){
+    const r = factorScore(climate.avgRain, p.minR, p.maxR);
+    const t = factorScore(climate.avgTemp, p.minT, p.maxT);
+    const h = factorScore(climate.avgHum, p.minH, p.maxH);
+    return r*0.5 + t*0.3 + h*0.2;
+  }
+
+  // ---------- Geocode + climate fetch (Open-Meteo, same as python version) ----------
+  async function geocode(name){
+    const url = "https://geocoding-api.open-meteo.com/v1/search?" + new URLSearchParams({name, count:1});
+    const res = await fetch(url);
+    const data = await res.json();
+    if(!data.results || !data.results.length) throw new Error(`Couldn't find "${name}". Try a nearby larger town.`);
+    const p = data.results[0];
+    return {name:p.name, admin1:p.admin1||"", country:p.country, latitude:p.latitude, longitude:p.longitude};
+  }
+
+  async function fetchClimate(locationName, pastDays=56){
+    const place = await geocode(locationName);
+    const climate = await fetchClimateForPlace(place, {pastDays, forecastDays:0});
+    return {place, climate};
+  }
+
+  // forecastDays > 0 pulls upcoming weather instead of history — this is
+  // what lets the advisor "read ahead" and recommend based on what's coming,
+  // not just what already happened.
+  async function fetchClimateForPlace(place, {pastDays=0, forecastDays=0}){
+    const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+      latitude: place.latitude, longitude: place.longitude,
+      past_days: pastDays, forecast_days: forecastDays,
+      hourly: "precipitation,temperature_2m,relative_humidity_2m",
+      timezone: "auto"
+    });
+    const res = await fetch(url);
+    const data = await res.json();
+    const h = data.hourly || {};
+    const precip = (h.precipitation||[]).filter(v=>v!=null);
+    const temp = (h.temperature_2m||[]).filter(v=>v!=null);
+    const hum = (h.relative_humidity_2m||[]).filter(v=>v!=null);
+    if(!precip.length || !temp.length || !hum.length) throw new Error("No weather data returned for that location.");
+    const totalDays = pastDays + forecastDays;
+    const weeks = totalDays/7;
+    const totalRain = precip.reduce((a,b)=>a+b,0);
+    const avg = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
+    return {
+      avgRain: totalRain/weeks,
+      avgTemp: avg(temp),
+      avgHum: avg(hum),
+      weeks: Math.round(weeks*10)/10
+    };
+  }
+
+  // Long-range outlook (up to ~7 months ahead) via Open-Meteo's Seasonal
+  // Forecast API (ECMWF SEAS5/EC46). Works for any coordinates worldwide,
+  // so it covers every town in South Africa, not just a fixed list.
+  async function fetchSeasonalOutlook(place, days=120){
+    const url = "https://seasonal-api.open-meteo.com/v1/seasonal?" + new URLSearchParams({
+      latitude: place.latitude, longitude: place.longitude,
+      daily: "temperature_2m_mean,precipitation_sum,relative_humidity_2m_mean",
+      forecast_days: days,
+      timezone: "auto"
+    });
+    const res = await fetch(url);
+    const data = await res.json();
+    const d = data.daily || {};
+    const temp = (d.temperature_2m_mean||[]).filter(v=>v!=null);
+    const rain = (d.precipitation_sum||[]).filter(v=>v!=null);
+    const hum = (d.relative_humidity_2m_mean||[]).filter(v=>v!=null);
+    if(!temp.length || !rain.length) throw new Error("No seasonal outlook data returned for that location.");
+    const totalDays = temp.length;
+    const weeks = totalDays/7;
+    const totalRain = rain.reduce((a,b)=>a+b,0);
+    const avg = arr => arr.reduce((a,b)=>a+b,0)/arr.length;
+    return {
+      avgRain: totalRain/weeks,
+      avgTemp: avg(temp),
+      avgHum: hum.length ? avg(hum) : null,
+      weeks: Math.round(weeks*10)/10
+    };
+  }
+
+  // ---------- Reverse geocoding for GPS / rural use ----------
+  // BigDataCloud's free reverse-geocode-client endpoint needs no API key and
+  // is CORS-open, so it works for rural coordinates that don't have a named
+  // town nearby — it returns the closest locality it can find.
+  async function reverseGeocode(lat, lon){
+    try{
+      const url = "https://api.bigdatacloud.net/data/reverse-geocode-client?" + new URLSearchParams({latitude:lat, longitude:lon, localityLanguage:'en'});
+      const res = await fetch(url);
+      const data = await res.json();
+      const name = data.locality || data.city || data.principalSubdivision || 'Your location';
+      return {name, admin1:data.principalSubdivision||'', country:data.countryName||'South Africa', latitude:lat, longitude:lon};
+    }catch(e){
+      return {name:'Your location', admin1:'', country:'', latitude:lat, longitude:lon};
+    }
+  }
+
+  function getMyLocationPlace(){
+    return new Promise((resolve, reject)=>{
+      if(!('geolocation' in navigator)){ reject(new Error(t('geoUnsupported'))); return; }
+      navigator.geolocation.getCurrentPosition(
+        async pos => {
+          const place = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+          resolve(place);
+        },
+        err => reject(new Error(t('geoDenied'))),
+        {enableHighAccuracy:true, timeout:12000, maximumAge:300000}
+      );
+    });
+  }
+
+  // ---------- Weather map (Leaflet + OpenStreetMap, no API key needed) ----------
+  // Explicitly point at the CDN's marker images — relying on Leaflet's
+  // automatic path detection can silently break when the script isn't
+  // loaded the way it expects.
+  delete L.Icon.Default.prototype._getIconUrl;
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+  });
+  let weatherMapInstance = null;
+  function renderWeatherMap(place, climate){
+    const mapEl = document.getElementById('weatherMap');
+    if(!weatherMapInstance){
+      weatherMapInstance = L.map(mapEl).setView([place.latitude, place.longitude], 8);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18, attribution: '© OpenStreetMap contributors'
+      }).addTo(weatherMapInstance);
+      weatherMapInstance._marker = null;
+    } else {
+      weatherMapInstance.setView([place.latitude, place.longitude], 8);
+    }
+    if(weatherMapInstance._marker) weatherMapInstance.removeLayer(weatherMapInstance._marker);
+    const popupHtml = `<div class="map-popup"><b>${place.name}</b><br>
+      ${t('statRainLabel')}: ${climate.avgRain.toFixed(1)} mm/wk<br>
+      ${t('statTempLabel')}: ${climate.avgTemp.toFixed(1)}°C<br>
+      ${climate.avgHum!=null ? t('statHumLabel')+': '+climate.avgHum.toFixed(0)+'%' : ''}</div>`;
+    weatherMapInstance._marker = L.marker([place.latitude, place.longitude]).addTo(weatherMapInstance).bindPopup(popupHtml).openPopup();
+    setTimeout(()=> weatherMapInstance.invalidateSize(), 200);
+  }
+
+  // ---------- Advisor UI wiring ----------
+  const locInput = document.getElementById('locInput');
+  const fetchBtn = document.getElementById('fetchBtn');
+  const statusEl = document.getElementById('advisorStatus');
+  const resultsCard = document.getElementById('resultsCard');
+  const geoStatusEl = document.getElementById('geoStatus');
+  const useLocationBtn = document.getElementById('useLocationBtn');
+
+  useLocationBtn.addEventListener('click', async ()=>{
+    useLocationBtn.disabled = true;
+    geoStatusEl.className = 'geo-status';
+    geoStatusEl.textContent = t('geoFetching');
+    try{
+      const place = await getMyLocationPlace();
+      locInput.value = place.name;
+      geoStatusEl.textContent = t('geoDone');
+      await runAdvisorForPlace(place);
+    }catch(err){
+      geoStatusEl.className = 'geo-status status-line err';
+      geoStatusEl.textContent = err.message;
+    }finally{
+      useLocationBtn.disabled = false;
+    }
+  });
+
+  fetchBtn.addEventListener('click', runAdvisor);
+  locInput.addEventListener('keydown', e=>{ if(e.key==='Enter') runAdvisor(); });
+
+  let lastPlace = null;
+  let lastClimateByPeriod = {recent:null, outlook:null};
+  let activePeriod = 'recent';
+
+  document.querySelectorAll('.subtab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.subtab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      activePeriod = btn.dataset.period;
+      const climate = lastClimateByPeriod[activePeriod];
+      if(climate) renderClimateAndCrops(lastPlace, climate);
+    });
+  });
+
+  async function runAdvisor(){
+    const loc = locInput.value.trim();
+    if(!loc) return;
+    statusEl.className = 'status-line';
+    statusEl.textContent = tf('advisorFetching', {loc});
+    try{
+      const place = await geocode(loc);
+      await runAdvisorForPlace(place);
+    }catch(err){
+      statusEl.className = 'status-line err';
+      statusEl.textContent = tf('advisorError', {msg: err.message});
+      fetchBtn.disabled = false;
+    }
+  }
+
+  // Shared by both the text-search flow and the "Use my location" (GPS)
+  // flow — this is what makes the app work for rural farms and areas
+  // without a named town too, since it only needs coordinates.
+  async function runAdvisorForPlace(place){
+    fetchBtn.disabled = true;
+    resultsCard.style.display = 'none';
+    try{
+      const [recentClimate, outlookClimate] = await Promise.all([
+        fetchClimateForPlace(place, {pastDays:56, forecastDays:0}),
+        fetchSeasonalOutlook(place, 120),
+      ]);
+      lastPlace = place;
+      lastClimateByPeriod = {recent: recentClimate, outlook: outlookClimate};
+      renderClimateAndCrops(place, lastClimateByPeriod[activePeriod]);
+      statusEl.className = 'status-line';
+      statusEl.textContent = t('advisorUpdated');
+    }catch(err){
+      statusEl.className = 'status-line err';
+      statusEl.textContent = tf('advisorError', {msg: err.message});
+    }finally{
+      fetchBtn.disabled = false;
+    }
+  }
+
+  function renderClimateAndCrops(place, climate){
+    const scored = CROP_PROFILES.map(p=>({p, score: scoreCrop(p, climate)}))
+                                 .sort((a,b)=>b.score-a.score).slice(0,3);
+    renderResults(place, climate, scored);
+
+    saveToSupabase('crop_searches', {
+      location_name: place.name,
+      period: activePeriod,
+      avg_rainfall_mm: climate.avgRain,
+      avg_temp_c: climate.avgTemp,
+      avg_humidity_pct: climate.avgHum,
+      top_crop: scored[0] ? scored[0].p.name : null,
+      top_crop_score: scored[0] ? scored[0].score : null,
+    });
+  }
+
+  function renderResults(place, climate, scored){
+    const resultsLocationEl = document.getElementById('resultsLocation');
+    resultsLocationEl.textContent = place.country ? `${place.name}, ${place.country}` : place.name;
+    resultsLocationEl.dataset.hasLocation = '1';
+    document.getElementById('statRain').textContent = climate.avgRain.toFixed(1)+' mm/wk';
+    document.getElementById('statTemp').textContent = climate.avgTemp.toFixed(1)+'°C';
+    document.getElementById('statHum').textContent = climate.avgHum.toFixed(0)+'%';
+    renderWeatherMap(place, climate);
+
+    const list = document.getElementById('cropList');
+    list.innerHTML = '';
+    scored.forEach(({p, score})=>{
+      const pct = Math.round(score*100);
+      const crop = translatedCrop(p);
+      const row = document.createElement('div');
+      row.className = 'crop-row';
+      row.innerHTML = `
+        <div class="crop-top">
+          <span class="crop-name">${crop.name}</span>
+          <span class="crop-score">${pct}% match</span>
+        </div>
+        <div class="crop-note">${crop.note}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      `;
+      list.appendChild(row);
+    });
+    resultsCard.style.display = 'block';
+  }
+
+  // ---------- Auto-detect location & weather on page load ----------
+  // Runs once automatically, without waiting for a button click, so the
+  // Crop Advisor shows live weather for wherever the person actually is.
+  // Falls back quietly to the default location already in the search box
+  // if location access is denied, unsupported, or times out.
+  (async function autoDetectWeather(){
+    useLocationBtn.disabled = true;
+    geoStatusEl.className = 'geo-status';
+    geoStatusEl.textContent = t('geoFetching');
+    try{
+      const place = await getMyLocationPlace();
+      locInput.value = place.name;
+      geoStatusEl.textContent = t('geoDone');
+      await runAdvisorForPlace(place);
+    }catch(err){
+      const fallbackLoc = locInput.value.trim();
+      geoStatusEl.className = 'geo-status';
+      geoStatusEl.textContent = tf('geoAutoFallback', {loc: fallbackLoc});
+      try{
+        const place = await geocode(fallbackLoc);
+        await runAdvisorForPlace(place);
+      }catch(e2){ /* leave the advisor empty — person can search manually */ }
+    }finally{
+      useLocationBtn.disabled = false;
+    }
+  })();
+
+  // ---------- Irrigation simulator (ported from irrigation_controller.py) ----------
+  const LOW = 30, TARGET = 60;
+  let moisture = 45;
+  let pumpOn = false;
+  let running = false;
+  let timer = null;
+  let safetyTicks = 0;
+  const MAX_SAFETY_TICKS = 24; // demo-scaled safety cutoff
+
+  const gaugeFill = document.getElementById('gaugeFill');
+  const gaugePct = document.getElementById('gaugePct');
+  const pumpBadge = document.getElementById('pumpBadge');
+  const pumpLabel = document.getElementById('pumpLabel');
+  const logEl = document.getElementById('log');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  function ts(){
+    return new Date().toLocaleTimeString('en-ZA', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+  function logLine(text, cls){
+    const line = document.createElement('div');
+    line.className = 'log-line ' + (cls||'');
+    line.innerHTML = `<span class="ts">${ts()}</span>${text}`;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function updateGauge(){
+    gaugeFill.style.height = Math.max(0,Math.min(100,moisture)) + '%';
+    gaugePct.textContent = Math.round(moisture) + '%';
+  }
+  function setPump(on){
+    pumpOn = on;
+    pumpBadge.classList.toggle('on', on);
+    pumpLabel.textContent = on ? t('pumpOnLabel') : t('pumpOffLabel');
+  }
+
+  function tick(){
+    if(pumpOn){
+      moisture += 3 + Math.random()*3;
+      safetyTicks++;
+      if(moisture >= TARGET){
+        moisture = TARGET;
+        setPump(false);
+        logLine(tf('logTargetReached', {target: TARGET}), 'off');
+        logLine(t('logPumpOff'), 'off');
+        safetyTicks = 0;
+        saveToSupabase('irrigation_logs', {moisture_pct: moisture, pump_on: false, event: 'pump_off_target_reached'});
+      } else if(safetyTicks > MAX_SAFETY_TICKS){
+        setPump(false);
+        logLine(t('logSafetyCutoff'), 'warn');
+        safetyTicks = 0;
+        saveToSupabase('irrigation_logs', {moisture_pct: moisture, pump_on: false, event: 'safety_cutoff'});
+      } else {
+        logLine(tf('logIrrigating', {moisture: moisture.toFixed(1)}));
+      }
+    } else {
+      moisture -= 1.5 + Math.random()*2.5;
+      moisture = Math.max(0, moisture);
+      logLine(tf('logMoistureReading', {moisture: moisture.toFixed(1)}));
+      if(moisture < LOW){
+        logLine(tf('logMoistureLow', {low: LOW}), 'warn');
+        logLine(t('logPumpOn'), 'on');
+        setPump(true);
+        safetyTicks = 0;
+        saveToSupabase('irrigation_logs', {moisture_pct: moisture, pump_on: true, event: 'pump_on_low_moisture'});
+      }
+    }
+    updateGauge();
+  }
+
+  startBtn.addEventListener('click', ()=>{
+    if(running){
+      running = false;
+      clearInterval(timer);
+      startBtn.textContent = t('startBtn');
+      logLine(t('logPaused'));
+    } else {
+      running = true;
+      startBtn.textContent = t('pauseBtn');
+      logLine(t('logStarted'));
+      timer = setInterval(tick, 1400);
+    }
+  });
+
+  resetBtn.addEventListener('click', ()=>{
+    running = false;
+    clearInterval(timer);
+    moisture = 45; setPump(false); safetyTicks = 0;
+    startBtn.textContent = t('startBtn');
+    updateGauge();
+    logEl.innerHTML = '';
+    logLine(t('logReset'));
+  });
+
+  updateGauge();
+  logLine(t('logReady'));
+
+  // ---------- Impact Dashboard ----------
+  // Reads real rows back out of the same Supabase tables the rest of the
+  // app writes to (crop_searches, soil_scans, irrigation_logs) — nothing
+  // here is mock data, it's a live aggregate of actual app usage.
+  const impactStatusEl = document.getElementById('impactStatus');
+  const refreshImpactBtn = document.getElementById('refreshImpactBtn');
+  let impactLoadedOnce = false;
+  let lastImpactRaw = null;
+
+  async function loadImpactDashboard(){
+    if(!supabaseClient){
+      impactStatusEl.className = 'status-line err';
+      impactStatusEl.textContent = t('impactNoDb');
+      return;
+    }
+    refreshImpactBtn.disabled = true;
+    impactStatusEl.className = 'status-line';
+    impactStatusEl.textContent = t('impactLoading');
+    try{
+      const [searchesCount, scansCount, irrigationCount, searchesRes, scansRes, irrigationRes] = await Promise.all([
+        supabaseClient.from('crop_searches').select('*', {count:'exact', head:true}),
+        supabaseClient.from('soil_scans').select('*', {count:'exact', head:true}),
+        supabaseClient.from('irrigation_logs').select('*', {count:'exact', head:true}),
+        supabaseClient.from('crop_searches').select('location_name, top_crop, created_at').order('created_at', {ascending:false}).limit(300),
+        supabaseClient.from('soil_scans').select('soil_type, created_at').order('created_at', {ascending:false}).limit(100),
+        supabaseClient.from('irrigation_logs').select('event, created_at').order('created_at', {ascending:false}).limit(300),
+      ]);
+      [searchesCount, scansCount, irrigationCount, searchesRes, scansRes, irrigationRes].forEach(r=>{ if(r.error) throw r.error; });
+      lastImpactRaw = {
+        counts: {searches: searchesCount.count||0, scans: scansCount.count||0, irrigation: irrigationCount.count||0},
+        searches: searchesRes.data||[], scans: scansRes.data||[], irrigation: irrigationRes.data||[],
+      };
+      renderImpactDashboard();
+      impactStatusEl.textContent = t('advisorUpdated');
+    }catch(err){
+      impactStatusEl.className = 'status-line err';
+      impactStatusEl.textContent = tf('impactError', {msg: err.message});
+    }finally{
+      refreshImpactBtn.disabled = false;
+    }
+  }
+
+  function renderImpactDashboard(){
+    if(!lastImpactRaw) return;
+    const {counts, searches, scans, irrigation} = lastImpactRaw;
+    document.getElementById('statCropSearches').textContent = counts.searches;
+    document.getElementById('statSoilScans').textContent = counts.scans;
+    document.getElementById('statIrrigationEvents').textContent = counts.irrigation;
+    const regions = new Set(searches.map(s=>s.location_name).filter(Boolean));
+    document.getElementById('statRegions').textContent = regions.size;
+
+    // Top recommended crops, by how often each was the #1 match.
+    const cropCounts = {};
+    searches.forEach(s=>{ if(s.top_crop) cropCounts[s.top_crop] = (cropCounts[s.top_crop]||0)+1; });
+    const topCrops = Object.entries(cropCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    const cropListEl = document.getElementById('topCropsList');
+    cropListEl.innerHTML = '';
+    if(!topCrops.length){
+      cropListEl.innerHTML = `<p class="card-desc" style="margin:0;">${t('impactEmpty')}</p>`;
+    } else {
+      const max = topCrops[0][1];
+      topCrops.forEach(([name,count])=>{
+        const pct = Math.round((count/max)*100);
+        const row = document.createElement('div');
+        row.className = 'crop-row';
+        row.innerHTML = `
+          <div class="crop-top"><span class="crop-name">${name}</span><span class="crop-score">${count}×</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        `;
+        cropListEl.appendChild(row);
+      });
+    }
+
+    // Merged, most-recent-first activity feed across all 3 tables.
+    const merged = [
+      ...searches.map(s=>({ts:s.created_at, text: tf('activitySearch', {loc: s.location_name||'—', crop: s.top_crop||'—'})})),
+      ...scans.map(s=>({ts:s.created_at, text: tf('activityScan', {type: s.soil_type||'—'})})),
+      ...irrigation.filter(i=>['pump_on_low_moisture','pump_off_target_reached','safety_cutoff'].includes(i.event)).map(i=>({
+        ts:i.created_at,
+        text: i.event==='pump_on_low_moisture' ? t('activityPumpOn') : i.event==='pump_off_target_reached' ? t('activityPumpOff') : t('activitySafety'),
+      })),
+    ].sort((a,b)=> new Date(b.ts) - new Date(a.ts)).slice(0,15);
+
+    const activityEl = document.getElementById('activityLog');
+    activityEl.innerHTML = '';
+    if(!merged.length){
+      activityEl.innerHTML = `<div class="log-line">${t('impactEmpty')}</div>`;
+    } else {
+      merged.forEach(row=>{
+        const line = document.createElement('div');
+        line.className = 'log-line';
+        const when = new Date(row.ts).toLocaleString();
+        line.innerHTML = `<span class="ts">${when}</span>${row.text}`;
+        activityEl.appendChild(line);
+      });
+    }
+  }
+
+  refreshImpactBtn.addEventListener('click', loadImpactDashboard);
+
+  // ---------- Soil Scanner (color-heuristic, clearly labeled as an estimate) ----------
+  const SOIL_TYPES = [
+    {key:'red-clay', name:'Red / Clay soil', test:(h,s,v)=> (h<30||h>340) && s>0.28 && v>0.18,
+     desc:'Reddish tone suggests iron oxide content, typical of clay-rich soils. Drains slowly, holds nutrients well.'},
+    {key:'sandy', name:'Sandy soil', test:(h,s,v)=> h>=25 && h<=55 && s<0.45 && v>0.45,
+     desc:'Pale, light tone suggests sandy composition. Drains fast, needs more frequent watering and nutrients.'},
+    {key:'loamy', name:'Loamy soil', test:(h,s,v)=> h>=20 && h<=45 && s>=0.25 && v>=0.20 && v<=0.55,
+     desc:'Balanced medium-brown tone often indicates loam — a fertile mix of sand, silt and clay, generally good for most crops.'},
+    {key:'dark-organic', name:'Dark / Peaty soil', test:(h,s,v)=> v<0.20,
+     desc:'Very dark tone suggests high organic matter content. Often fertile, but can retain excess moisture.'},
+    {key:'chalky-pale', name:'Chalky / Pale soil', test:(h,s,v)=> s<0.15 && v>0.55,
+     desc:'Low saturation and high brightness suggest a chalky or silty soil, often alkaline.'},
+  ];
+
+  function rgbToHsv(r,g,b){
+    r/=255; g/=255; b/=255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+    let h=0;
+    if(d!==0){
+      if(max===r) h=((g-b)/d)%6;
+      else if(max===g) h=(b-r)/d+2;
+      else h=(r-g)/d+4;
+      h*=60; if(h<0)h+=360;
+    }
+    const s = max===0 ? 0 : d/max;
+    const v = max;
+    return {h,s,v};
+  }
+
+  function classifySoil(h,s,v){
+    for(const t of SOIL_TYPES){ if(t.test(h,s,v)) return t; }
+    return {key:'mixed', name:'Mixed / Unclear sample', desc:'Colour signature didn\u2019t clearly match one category — try a closer, well-lit photo of just the soil surface.'};
+  }
+
+  function analyzeImageAverageColor(imgEl){
+    const canvas = document.createElement('canvas');
+    const size = 60;
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgEl, 0, 0, size, size);
+    const data = ctx.getImageData(0,0,size,size).data;
+    let r=0,g=0,b=0,count=0,skinPixels=0;
+    for(let i=0;i<data.length;i+=4){
+      const R=data[i], G=data[i+1], B=data[i+2];
+      r+=R; g+=G; b+=B; count++;
+      // Simple, well-known skin-tone heuristic (Kovac et al.) — used only to
+      // flag photos that are likely a person/skin rather than a soil sample.
+      const maxC=Math.max(R,G,B), minC=Math.min(R,G,B);
+      if(R>95 && G>40 && B>20 && (maxC-minC)>15 && Math.abs(R-G)>15 && R>G && R>B){
+        skinPixels++;
+      }
+    }
+    r/=count; g/=count; b/=count;
+    return {r,g,b, skinRatio: skinPixels/count};
+  }
+
+  // Honest limitation: this is a colour-heuristic check, not a real object/face
+  // detector. It flags images that are dominated by skin-tone pixels (a strong
+  // sign the photo is of a person rather than soil) so they can be rejected
+  // before the soil classifier runs on them.
+  const SKIN_REJECT_THRESHOLD = 0.35;
+  function looksLikePerson(analysis){
+    return analysis.skinRatio > SKIN_REJECT_THRESHOLD;
+  }
+
+  function setupUpload(fileInputId, contentId, boxId){
+    const input = document.getElementById(fileInputId);
+    const content = document.getElementById(contentId);
+    let imgEl = null;
+    input.addEventListener('change', ()=>{
+      const file = input.files[0];
+      if(!file) return;
+      const url = URL.createObjectURL(file);
+      content.innerHTML = `<img src="${url}" alt="soil sample">`;
+      imgEl = content.querySelector('img');
+    });
+    return {getImg: ()=>content.querySelector('img')};
+  }
+
+  const uploadA = setupUpload('soilFileA','uploadContentA','uploadBoxA');
+  const uploadB = setupUpload('soilFileB','uploadContentB','uploadBoxB');
+
+  document.getElementById('analyzeSoilBtn').addEventListener('click', ()=>{
+    const imgA = uploadA.getImg();
+    const imgB = uploadB.getImg();
+    const soilStatusEl = document.getElementById('soilStatus');
+    soilStatusEl.textContent = '';
+    document.getElementById('soilResultA').classList.remove('show');
+    document.getElementById('soilResultB').classList.remove('show');
+    document.getElementById('compareResult').classList.remove('show');
+
+    if(!imgA && !imgB){ return; }
+
+    let resA=null, resB=null;
+    const rejectedLabels = [];
+
+    if(imgA){
+      const analysis = analyzeImageAverageColor(imgA);
+      const {r,g,b} = analysis;
+      if(looksLikePerson(analysis)){
+        rejectedLabels.push('A');
+      } else {
+        const {h,s,v} = rgbToHsv(r,g,b);
+        const type = classifySoil(h,s,v);
+        resA = {r,g,b,h,s,v,type};
+        document.getElementById('swatchA').style.background = `rgb(${r|0},${g|0},${b|0})`;
+        document.getElementById('soilNameA').textContent = type.name;
+        document.getElementById('soilDescA').textContent = type.desc;
+        document.getElementById('soilResultA').classList.add('show');
+        saveToSupabase('soil_scans', {
+          sample_label: 'A', avg_color_r: r|0, avg_color_g: g|0, avg_color_b: b|0,
+          soil_type: type.name, soil_description: type.desc,
+        });
+      }
+    }
+    if(imgB){
+      const analysis = analyzeImageAverageColor(imgB);
+      const {r,g,b} = analysis;
+      if(looksLikePerson(analysis)){
+        rejectedLabels.push('B');
+      } else {
+        const {h,s,v} = rgbToHsv(r,g,b);
+        const type = classifySoil(h,s,v);
+        resB = {r,g,b,h,s,v,type};
+        document.getElementById('swatchB').style.background = `rgb(${r|0},${g|0},${b|0})`;
+        document.getElementById('soilNameB').textContent = type.name;
+        document.getElementById('soilDescB').textContent = type.desc;
+        document.getElementById('soilResultB').classList.add('show');
+        saveToSupabase('soil_scans', {
+          sample_label: 'B', avg_color_r: r|0, avg_color_g: g|0, avg_color_b: b|0,
+          soil_type: type.name, soil_description: type.desc,
+        });
+      }
+    }
+    if(rejectedLabels.length){
+      soilStatusEl.textContent = rejectedLabels.length===2
+        ? t('soilRejectedBoth')
+        : tf('soilRejectedOne', {label: rejectedLabels[0]});
+    }
+    if(resA && resB){
+      const dist = Math.sqrt((resA.r-resB.r)**2 + (resA.g-resB.g)**2 + (resA.b-resB.b)**2);
+      const cmpTitle = document.getElementById('compareTitle');
+      const cmpDesc = document.getElementById('compareDesc');
+      if(resA.type.key === resB.type.key){
+        cmpTitle.textContent = t('compareSimilarTitle');
+        cmpDesc.textContent = tf('compareSimilarDesc', {type: resA.type.name, dist: dist.toFixed(0)});
+      } else {
+        cmpTitle.textContent = t('compareDifferentTitle');
+        cmpDesc.textContent = tf('compareDifferentDesc', {typeA: resA.type.name, typeB: resB.type.name, dist: dist.toFixed(0)});
+      }
+      document.getElementById('compareResult').classList.add('show');
+    }
+  });
+
+  document.getElementById('resetSoilBtn').addEventListener('click', ()=>{
+    document.getElementById('soilFileA').value = '';
+    document.getElementById('soilFileB').value = '';
+    document.getElementById('uploadContentA').innerHTML = `<div class="upload-label">Sample A</div><div class="upload-hint">Click to upload a soil photo</div>`;
+    document.getElementById('uploadContentB').innerHTML = `<div class="upload-label">Sample B (optional)</div><div class="upload-hint">Click to upload a second sample to compare</div>`;
+    document.getElementById('soilResultA').classList.remove('show');
+    document.getElementById('soilResultB').classList.remove('show');
+    document.getElementById('compareResult').classList.remove('show');
+    document.getElementById('soilStatus').textContent = '';
+  });
+
+  // ---------- Farmer Assistant (rule-based, no API key / cost / internet needed) ----------
+  // Speaks whichever language the person chose in the modal: FAQ answers are
+  // matched and returned in that language (see I18N[code].faq above), and can
+  // be read aloud with the browser's built-in text-to-speech voice.
+  const PARTIAL_LANG_FALLBACK = "I don't have a full answer in this language yet — showing English coverage for now. Try asking about: weather, crops, irrigation, soil scanning, or how the app works.";
+
+  function findAnswer(question){
+    const q = question.toLowerCase();
+    const isFullyTranslated = currentLang && I18N[currentLang] && I18N[currentLang].faq;
+    const faqList = isFullyTranslated ? I18N[currentLang].faq : I18N.en.faq;
+    for(const item of faqList){
+      if(item.k.some(k=>q.includes(k.toLowerCase()))) return item.a;
+    }
+    if(isFullyTranslated) return t('fallbackAnswer');
+    if(currentLang && PARTIAL_I18N[currentLang]) return PARTIAL_LANG_FALLBACK;
+    return I18N.en.fallbackAnswer;
+  }
+
+  const chatLog = document.getElementById('chatLog');
+  const chatInput = document.getElementById('chatInput');
+  const chatSendBtn = document.getElementById('chatSendBtn');
+  const chatSuggestions = document.getElementById('chatSuggestions');
+
+  function speakText(text, langCode){
+    if(!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const plain = text.replace(/<[^>]*>/g,'');
+    const utter = new SpeechSynthesisUtterance(plain);
+    const info = LANGUAGES.find(l=>l.code===(langCode||currentLang)) || LANGUAGES[0];
+    utter.lang = info.speechLang;
+    const voices = window.speechSynthesis.getVoices();
+    const match = voices.find(v=>v.lang && v.lang.toLowerCase().startsWith(info.speechLang.split('-')[0]));
+    if(match) utter.voice = match;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function chatBubble(text, who){
+    const line = document.createElement('div');
+    line.className = 'log-line ' + (who==='user' ? '' : 'on');
+    const nameLabel = who==='user' ? t('chatYou') : t('chatAssistant');
+    line.innerHTML = `<span class="ts">${nameLabel}</span>${text}`;
+    if(who !== 'user'){
+      const speakBtn = document.createElement('button');
+      speakBtn.className = 'speak-btn';
+      speakBtn.textContent = t('speakBtn') || '🔊 Listen';
+      speakBtn.addEventListener('click', ()=> speakText(text));
+      line.appendChild(speakBtn);
+    }
+    chatLog.appendChild(line);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function sendChat(){
+    const q = chatInput.value.trim();
+    if(!q) return;
+    chatBubble(q, 'user');
+    chatInput.value = '';
+    setTimeout(()=>{ chatBubble(findAnswer(q), 'assistant'); }, 300);
+  }
+  chatSendBtn.addEventListener('click', sendChat);
+  chatInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+
+  function renderChatSuggestions(){
+    chatSuggestions.innerHTML = '';
+    const list = t('suggestions') || I18N.en.suggestions;
+    list.forEach(q=>{
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = q;
+      chip.addEventListener('click', ()=>{ chatInput.value = q; sendChat(); });
+      chatSuggestions.appendChild(chip);
+    });
+  }
+  renderChatSuggestions();
+  // Re-render suggestion chips whenever the language changes.
+  document.getElementById('langGrid').addEventListener('click', ()=> setTimeout(renderChatSuggestions, 0));
+
+  if(hadStoredLang){
+    chatBubble(t('welcomeChat'), 'assistant');
+    chatLogStarted = true;
+  }
+  // If there's no stored language, the greeting fires from applyLanguage()
+  // once the user picks one in the modal (see language setup above).
+</script>
+</body>
+</html>
